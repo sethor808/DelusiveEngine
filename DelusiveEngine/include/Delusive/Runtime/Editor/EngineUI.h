@@ -100,6 +100,10 @@ private:
 	bool closeApproved = false;
 	FrameStats frameStats;
 
+	//Index into the dev speed table; kept between plays, pause is not
+	int devSpeed = 0;
+	bool devPaused = false;
+
 	//Last action's result, shown in the status bar for a few seconds
 	std::string statusMessage;
 	bool statusError = false;
@@ -136,6 +140,8 @@ private:
 	//Leaves play mode, if playing - pickers and asset switches act on the scene being edited
 	void StopPlaying(Scene&);
 	void Shortcuts(Scene&);
+	//Dev speed, pause and frame step for play mode
+	void TimeControls(Scene&);
 	bool HasOpenAsset() const;
 	bool HasUnsavedChanges();
 	void MarkAgentSaved(Scene&);

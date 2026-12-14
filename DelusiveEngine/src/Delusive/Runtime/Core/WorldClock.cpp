@@ -27,11 +27,15 @@ float WorldClock::GetTimeScale() const {
 }
 
 bool WorldClock::Advance() {
-	if (IsHeld()) return false;
+	const bool stepping = steps > 0;
+	if (stepping) --steps;
+	else if (IsHeld()) return false;
+
 	if (freezeTicks > 0) {
 		--freezeTicks;
 		return false;
 	}
+	if (stepping) return true;
 
 	scaledTicks += GetTimeScale();
 	if (scaledTicks < 1.0f) return false;
@@ -43,5 +47,6 @@ void WorldClock::Reset() {
 	holds.clear();
 	scales.clear();
 	freezeTicks = 0;
+	steps = 0;
 	scaledTicks = 0.0f;
 }

@@ -259,7 +259,8 @@ void Scene::Update(float deltaTime) {
 	}
 
 	physics.Step(agents);
-	if (!clock.IsStopped()) FlushAgents();
+	//Only a freeze from this tick's hits can stop the world here; a held clock means a dev step
+	if (!clock.IsFrozen()) FlushAgents();
 }
 
 namespace {

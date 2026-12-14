@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 
 namespace {
@@ -48,6 +49,10 @@ namespace {
 		{ "Ctrl+Z", "Undo (scene and animator)" },
 		{ "Ctrl+Y / Ctrl+Shift+Z", "Redo" },
 		{ "Right-click an asset", "Rename, duplicate or delete it" },
+		{ "", "Play" },
+		{ "F5", "Pause / resume the world" },
+		{ "F6", "Step one tick (pauses first)" },
+		{ "F7 / F8", "Slower / faster (1, 1/2, 1/4, 1/8)" },
 		{ "", "Scene" },
 		{ "Click / drag", "Select / move an agent" },
 		{ "Arrows", "Nudge the selected agent a pixel (Shift: a unit)" },
@@ -69,6 +74,10 @@ namespace {
 		{ "Delete", "Remove the selected element (over the hierarchy)" },
 		{ "Right-click", "Add inside or delete an element" },
 	};
+
+	const float DevSpeeds[] = { 1.0f, 0.5f, 0.25f, 0.125f };
+	const char* const DevSpeedNames[] = { "1x", "1/2x", "1/4x", "1/8x" };
+	constexpr int DevSpeedCount = static_cast<int>(std::size(DevSpeeds));
 }
 
 EngineUI::EngineUI(GameManager& game)
@@ -132,6 +141,7 @@ void EngineUI::Render(Scene& topBarScene) {
     Scene& scene = gameManager.GetActiveScene();
     DelusiveEditorContext::SetScene(&scene);
 
+    TimeControls(scene);
     RenderStatusBar(scene);
     DockSpace();
     Shortcuts(scene);
@@ -241,6 +251,28 @@ void EngineUI::Shortcuts(Scene& scene) {
     if (ImGui::GetIO().WantTextInput) return;
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) Redo(scene);
     else if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) Undo(scene);
+}
+
+//Applied to the live clock every frame, since Play starts from a fresh clock
+void EngineUI::TimeControls(Scene& scene) {
+	if (!gameManager.IsPlaying()) {
+		devPaused = false;
+		return;
+	}
+
+	if (!ImGui::GetIO().WantTextInput) {
+		if (ImGui::IsKeyPressed(ImGuiKey_F5, false)) devPaused = !devPaused;
+		if (ImGui::IsKeyPressed(ImGuiKey_F6)) {
+			if (devPaused) scene.GetClock().Step();
+			devPaused = true;
+		}
+		if (ImGui::IsKeyPressed(ImGuiKey_F7, false)) devSpeed = std::min(devSpeed + 1, DevSpeedCount - 1);
+		if (ImGui::IsKeyPressed(ImGuiKey_F8, false)) devSpeed = std::max(devSpeed - 1, 0);
+	}
+
+	WorldClock& clock = scene.GetClock();
+	clock.SetHold("DevPause", devPaused);
+	clock.SetTimeScale("DevSpeed", DevSpeeds[devSpeed]);
 }
 
 void EngineUI::SwitchMode(Scene& scene, EditorMode mode) {
@@ -570,6 +602,13 @@ void EngineUI::RenderStatusBar(Scene& scene) {
 			if (playing) ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "PLAYING - changes made now are dropped on Stop");
 			else ImGui::TextDisabled("Editing");
 			ImGui::Separator();
+
+			if (playing && (devPaused || devSpeed > 0)) {
+				const ImVec4 devColour(1.0f, 0.85f, 0.3f, 1.0f);
+				if (devPaused) ImGui::TextColored(devColour, "PAUSED - F6 steps, F5 resumes");
+				if (devSpeed > 0) ImGui::TextColored(devColour, "Speed %s", DevSpeedNames[devSpeed]);
+				ImGui::Separator();
+			}
 
 			if (HasOpenAsset()) {
 				if (HasUnsavedChanges()) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Unsaved changes");

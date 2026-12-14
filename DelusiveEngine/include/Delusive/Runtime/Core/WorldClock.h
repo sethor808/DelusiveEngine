@@ -22,6 +22,9 @@ public:
 	void SetTimeScale(const std::string& source, float scale);
 	float GetTimeScale() const;
 
+	//Dev frame step: the next tick runs even while held or slowed; freezes still count it
+	void Step() { ++steps; }
+
 	//Once per tick: true if the world advances. A held clock keeps its freeze for later;
 	//freezes count real ticks, so slow motion never stretches a hit stop
 	bool Advance();
@@ -36,6 +39,7 @@ private:
 	std::vector<std::string> holds;
 	std::vector<Scale> scales;
 	int freezeTicks = 0;
+	int steps = 0;
 	//Builds up by the time scale each tick; the world steps when it reaches one
 	float scaledTicks = 0.0f;
 };
