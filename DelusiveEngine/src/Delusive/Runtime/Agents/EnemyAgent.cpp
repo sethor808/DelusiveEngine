@@ -1,5 +1,7 @@
 #include <Delusive/Runtime/Agents/EnemyAgent.h>
 #include <Delusive/Runtime/Components/DelusiveComponents.h>
+#include <Delusive/Runtime/Collision/HitData.h>
+#include <Delusive/Runtime/Core/TickState.h>
 
 EnemyAgent::EnemyAgent(DelusiveInstance& instance)
     : Agent(instance)
@@ -16,6 +18,7 @@ void EnemyAgent::RegisterProperties() {
 
     registry->Register("moveSpeed", &moveSpeed);
     registry->Register("damping", &damping);
+    registry->Register("maxHealth", &maxHealth);
 }
 
 std::string EnemyAgent::GetType() const{
@@ -61,4 +64,21 @@ void EnemyAgent::DrawImGui() {
 
 void EnemyAgent::SetTarget(Agent* target) {
     this->target = target;
+}
+
+bool EnemyAgent::HitEvent(const HitData& hit) {
+	if (IsDestroyed()) return false;
+
+	damageTaken += hit.damage;
+	if (GetHealth() <= 0) Destroy();
+	return true;
+}
+
+void EnemyAgent::SyncTick(TickState& state) {
+	Agent::SyncTick(state);
+	state.Sync(target);
+	state.Sync(damageTaken);
+	state.Sync(velocity);
+	state.Sync(acceleration);
+	state.Sync(impulse);
 }

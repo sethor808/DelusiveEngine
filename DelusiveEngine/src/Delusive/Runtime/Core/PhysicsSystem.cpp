@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
+#include <Delusive/Runtime/Core/TickState.h>
 
 namespace {
 	float LengthSq(const glm::vec2& v) { return glm::dot(v, v); }
@@ -77,12 +78,14 @@ WorldShape PhysicsSystem::BuildShape(const ColliderComponent& collider) {
 	const Transform& agent = out.owner->GetTransform();
 	const Transform& local = *collider.transform;
 	const glm::vec2 center = agent.position + agent.scale * local.position;
-	const glm::vec2 size = glm::abs(agent.scale * local.scale);
+	//Hitboxes grow around their own center
+	const float reach = out.type == ColliderType::Hitbox ? out.owner->GetHitboxScale() : 1.0f;
+	const glm::vec2 size = glm::abs(agent.scale * local.scale) * reach;
 
 	switch (out.shape) {
 	case ShapeType::Circle: {
 		out.center = center;
-		out.radius = 0.5f * std::abs(local.scale.x) * std::max(std::abs(agent.scale.x), std::abs(agent.scale.y));
+		out.radius = 0.5f * reach * std::abs(local.scale.x) * std::max(std::abs(agent.scale.x), std::abs(agent.scale.y));
 		out.min = center - glm::vec2(out.radius);
 		out.max = center + glm::vec2(out.radius);
 		break;
@@ -91,7 +94,7 @@ WorldShape PhysicsSystem::BuildShape(const ColliderComponent& collider) {
 		//A line is the one shape with a direction: local rotation, length scale.x
 		const glm::vec2 dir = { std::cos(local.rotation), std::sin(local.rotation) };
 		out.center = center;
-		out.end = center + agent.scale * (dir * local.scale.x);
+		out.end = center + agent.scale * (dir * local.scale.x * reach);
 		out.min = glm::min(out.center, out.end);
 		out.max = glm::max(out.center, out.end);
 		break;
@@ -151,7 +154,7 @@ void PhysicsSystem::Step(const std::vector<std::unique_ptr<Agent>>& agents) {
 	//1. Gather - every enabled collider resolved to world space once
 	shapes.clear();
 	for (const auto& agent : agents) {
-		for (ColliderComponent* collider : agent->GetComponentsOfType<ColliderComponent>()) {
+		for (ColliderComponent* collider : agent->GetColliders()) {
 			if (collider->IsEnabled()) shapes.push_back(BuildShape(*collider));
 		}
 	}
@@ -177,7 +180,8 @@ void PhysicsSystem::Step(const std::vector<std::unique_ptr<Agent>>& agents) {
 	for (const Contact& contact : contacts) {
 		ColliderComponent* a = shapes[contact.a].collider;
 		ColliderComponent* b = shapes[contact.b].collider;
-		const ColliderPair pair = a < b ? ColliderPair(a, b) : ColliderPair(b, a);
+		const int strike = a->GetStrike() + b->GetStrike();
+		const ColliderPair pair = a < b ? ColliderPair(a, b, strike) : ColliderPair(b, a, strike);
 		nowTouching.push_back(pair);
 		if (std::binary_search(touching.begin(), touching.end(), pair)) continue;
 
@@ -269,5 +273,16 @@ void PhysicsSystem::ResolveSolids() {
 
 	for (auto& [agent, push] : pushes) {
 		agent->GetTransform().position += push;
+	}
+}
+
+void PhysicsSystem::SyncTick(TickState& state) {
+	size_t count = touching.size();
+	state.Sync(count);
+	if (state.IsLoading()) touching.resize(count);
+	for (ColliderPair& pair : touching) {
+		state.Sync(std::get<0>(pair));
+		state.Sync(std::get<1>(pair));
+		state.Sync(std::get<2>(pair));
 	}
 }

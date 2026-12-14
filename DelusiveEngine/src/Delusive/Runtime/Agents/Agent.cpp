@@ -10,8 +10,11 @@
 #include <Delusive/Internal/Rendering/DelusiveRenderer.h>
 #include <Delusive/Runtime/Core/DelusiveLibrary.h>
 #include <Delusive/Runtime/Core/DelusiveFactory.h>
+#include <Delusive/Runtime/Components/AnimatorComponent.h>
+#include <Delusive/Runtime/Components/ColliderComponent.h>
 #include <limits>
 #include <sstream>
+#include <Delusive/Runtime/Core/TickState.h>
 
 Agent::Agent(DelusiveInstance& instance)
 	: instance(instance), registry(std::make_unique<PropertyRegistry>())
@@ -43,6 +46,16 @@ void Agent::Draw(const glm::mat4& projection) const{
     for (auto& c : components) {
         c->Draw(projection);
     }
+}
+
+const std::vector<ColliderComponent*>& Agent::GetColliders() {
+	GetComponentsOfType(colliders);
+	for (auto& comp : components) {
+		AnimatorComponent* animator = dynamic_cast<AnimatorComponent*>(comp.get());
+		if (!animator) continue;
+		for (const auto& collider : animator->GetFrameColliders()) colliders.push_back(collider.get());
+	}
+	return colliders;
 }
 
 void Agent::SetEditorMode(bool selected) {
@@ -309,3 +322,12 @@ void Agent::CollectBlocks(std::vector<DelusiveParser::DataBlock>& out) const {
 }
 
 #pragma endregion
+
+void Agent::SyncTick(TickState& state) {
+	state.Sync(transform);
+	state.Sync(toDelete);
+	state.Sync(flashTimer);
+	state.Sync(flashDuration);
+	if (!state.SyncCount(components.size())) return;
+	for (auto& component : components) component->SyncTick(state);
+}

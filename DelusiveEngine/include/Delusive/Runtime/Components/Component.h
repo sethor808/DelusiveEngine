@@ -9,6 +9,7 @@
 
 class Agent;
 class PropertyRegistry;
+class TickState;
 struct TransformComponent;
 
 class Component {
@@ -30,6 +31,8 @@ public:
 
     virtual void Update(float) {};
 	virtual void Draw(const glm::mat4& projection) const {};
+	//Dev rewind: saves or restores the live state a tick changes
+	virtual void SyncTick(TickState&);
 	virtual void DrawImGui();
 	virtual void SetEditorMode(bool editor) { editorMode = editor; }
 	virtual void SetLocalTransform(const glm::vec2&, const glm::vec2&, float) {}
@@ -41,6 +44,8 @@ public:
 	//Mouse handler hook
 	virtual void HandleMouse(const glm::vec2&, bool) {}
 	virtual bool IsDragging() const { return isDragging; }
+	//True while the editor is dragging one of the component's own handles
+	virtual bool IsDraggingHandle() const { return false; }
 
 	virtual void SetOwner(Agent* agent) { this->owner = agent; }
 	Agent* GetOwner() const { return owner; }

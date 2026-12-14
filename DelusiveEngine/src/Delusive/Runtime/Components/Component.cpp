@@ -9,8 +9,8 @@
 #include <iostream>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
-#include <imgui/imgui.h>
 #include <sstream>
+#include <Delusive/Runtime/Core/TickState.h>
 
 Component::Component(DelusiveInstance& instance)
     :   instance(instance),
@@ -50,7 +50,6 @@ void Component::SetName(const std::string& newName) {
 }
 
 void Component::DrawImGui() {
-    ImGui::Text("%s", GetType());
 	registry->DrawImGui();
 }
 void Component::Deserialize(DelusiveParser::DataBlock& in) {
@@ -65,4 +64,10 @@ void Component::Serialize(DelusiveParser::DataBlock& out) const {
 
 void Component::CollectOwned(std::vector<DelusiveParser::DataBlock>& out) const {
 	registry->Collect(out);
+}
+
+void Component::SyncTick(TickState& state) {
+	state.Sync(enabled);
+	state.Sync(toDelete);
+	if (transform) state.Sync(*transform);
 }

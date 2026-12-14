@@ -8,6 +8,7 @@
 
 class Agent;
 class PropertyRegistry;
+class TickState;
 
 class BehaviourScript {
 public:
@@ -21,6 +22,8 @@ public:
 
     void DrawImGui();
 	virtual void Update(float deltaTime);
+	//Dev rewind: saves or restores the live state a tick changes
+	virtual void SyncTick(TickState&);
     virtual std::string GetType() const = 0;
     virtual void RelocateReferences();
 

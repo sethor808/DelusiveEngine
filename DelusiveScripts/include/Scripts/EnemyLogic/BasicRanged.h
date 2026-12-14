@@ -8,6 +8,7 @@ public:
     BasicRanged(Agent* owner); // Constructor with owner
     std::string GetType() const override { return "BasicRanged"; }
 
+    void SyncTick(TickState&) override;
     void Update(float deltaTime) override; // Update method needs to be different since target position is not the agent, but a point around the agent
     
 

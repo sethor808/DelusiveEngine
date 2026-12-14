@@ -2,6 +2,7 @@
 #include <Delusive/Runtime/Agents/Agent.h>
 #include <Delusive/Runtime/Scene/Scene.h>
 #include <Delusive/Runtime/Core/DelusiveRegistry.h>
+#include <Delusive/Runtime/Core/TickState.h>
 
 BehaviourScript::BehaviourScript() : 
     registry(std::make_unique<PropertyRegistry>()) {
@@ -73,4 +74,10 @@ void BehaviourScript::CollectBlocks(std::vector<DelusiveParser::DataBlock>& out)
     Serialize(self);
     self.id = id;
     out.push_back(std::move(self));
+}
+
+void BehaviourScript::SyncTick(TickState& state) {
+	state.Sync(target);
+	state.Sync(direction);
+	state.Sync(movementSpeed);
 }

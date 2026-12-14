@@ -10,6 +10,7 @@ public:
 
 	//Overrides
 	void Update(float deltaTime) override;
+	void SyncTick(TickState&) override;
 	void Draw(const glm::mat4& projection) const override;
 	void DrawImGui() ;
 	std::string GetType() const override;
@@ -18,9 +19,15 @@ public:
 	//EnemyAgent logic
 	void SetTarget(Agent*);
 
+	//Combat
+	bool HitEvent(const HitData&) override;
+	int GetHealth() const { return maxHealth - damageTaken; }
+
 private:
 	Agent* target = nullptr;
-	
+
+	int maxHealth = 3;
+	int damageTaken = 0;
 
 	glm::vec2 velocity = { 0.0f, 0.0f };
 	glm::vec2 acceleration = { 0.0f, 0.0f };

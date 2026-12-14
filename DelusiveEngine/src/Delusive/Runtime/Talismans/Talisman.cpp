@@ -1,6 +1,8 @@
 #include <Delusive/Runtime/Talismans/Talisman.h>
+#include <Delusive/Runtime/Agents/PlayerAgent.h>
 #include <Delusive/Runtime/Core/DelusiveRegistry.h>
 #include <Delusive/Runtime/Utils/DelusiveMacros.h>
+#include <Delusive/Runtime/Core/TickState.h>
 
 Talisman::Talisman()
 	: registry(std::make_unique<PropertyRegistry>())
@@ -42,6 +44,10 @@ bool Talisman::TakeDamage(int damage) {
 	}
 }
 
+bool Talisman::IsActive(const PlayerAgent& player) const {
+	return player.GetActiveTalisman() == this;
+}
+
 std::string Talisman::GetBaseTexture() const {
 	return talismanBase;
 }
@@ -52,4 +58,9 @@ std::string Talisman::GetGlyphTexture() const {
 
 std::string Talisman::GetStringTexture() const {
 	return TALISMAN_STRING;
+}
+
+void Talisman::SyncTick(TickState& state) {
+	state.Sync(hp);
+	state.Sync(isBroken);
 }

@@ -23,6 +23,7 @@ public:
     void RegisterProperties() override;
 
     void SetTexturePath(const std::string&);
+    const std::string& GetTexturePath() const { return textureData.texturePath; }
     //Loading only sets the path - this turns it into a texture
     void Deserialize(DelusiveParser::DataBlock& in) override;
     void SetPosition(float x, float y);
@@ -34,6 +35,7 @@ public:
     void Update(float) override;
     void SetLocalTransform(const glm::vec2&, const glm::vec2&, float) override;
     void HandleMouse(const glm::vec2&, bool) override;
+	bool IsDraggingHandle() const override { return interaction.currentAction == EditorAction::Drag; }
 
     const char* GetType() const override {
         return "SpriteComponent";
