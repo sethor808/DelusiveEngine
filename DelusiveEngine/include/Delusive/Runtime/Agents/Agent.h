@@ -15,6 +15,7 @@ class Component;
 class ColliderComponent;
 class PropertyRegistry;
 class Scene;
+class TickState;
 struct HitData;
 
 class Agent {
@@ -31,6 +32,8 @@ public:
     //Base Gameplay hooks
     virtual void Update(float);
     virtual void Draw(const glm::mat4&) const; //Probably can be removed/changed
+	//Dev rewind: saves or restores the live state a tick changes, components included
+	virtual void SyncTick(TickState&);
 
     //Editor
     virtual void DrawImGui();

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
+#include <Delusive/Runtime/Core/TickState.h>
 
 namespace {
 	float LengthSq(const glm::vec2& v) { return glm::dot(v, v); }
@@ -272,5 +273,16 @@ void PhysicsSystem::ResolveSolids() {
 
 	for (auto& [agent, push] : pushes) {
 		agent->GetTransform().position += push;
+	}
+}
+
+void PhysicsSystem::SyncTick(TickState& state) {
+	size_t count = touching.size();
+	state.Sync(count);
+	if (state.IsLoading()) touching.resize(count);
+	for (ColliderPair& pair : touching) {
+		state.Sync(std::get<0>(pair));
+		state.Sync(std::get<1>(pair));
+		state.Sync(std::get<2>(pair));
 	}
 }

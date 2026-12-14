@@ -14,6 +14,7 @@
 #include <Delusive/Runtime/Components/ColliderComponent.h>
 #include <limits>
 #include <sstream>
+#include <Delusive/Runtime/Core/TickState.h>
 
 Agent::Agent(DelusiveInstance& instance)
 	: instance(instance), registry(std::make_unique<PropertyRegistry>())
@@ -321,3 +322,12 @@ void Agent::CollectBlocks(std::vector<DelusiveParser::DataBlock>& out) const {
 }
 
 #pragma endregion
+
+void Agent::SyncTick(TickState& state) {
+	state.Sync(transform);
+	state.Sync(toDelete);
+	state.Sync(flashTimer);
+	state.Sync(flashDuration);
+	if (!state.SyncCount(components.size())) return;
+	for (auto& component : components) component->SyncTick(state);
+}

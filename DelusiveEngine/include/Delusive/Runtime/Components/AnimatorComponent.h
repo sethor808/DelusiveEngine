@@ -18,6 +18,7 @@ public:
     ~AnimatorComponent();
 
     void Update(float deltaTime) override;
+    void SyncTick(TickState&) override;
     void DrawImGui() override;
     const char* GetType() const override {
         return "AnimatorComponent";

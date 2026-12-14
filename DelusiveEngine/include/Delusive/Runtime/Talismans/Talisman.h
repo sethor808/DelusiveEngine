@@ -11,6 +11,7 @@ class DelusiveInventory;
 class PropertyRegistry;
 struct PlayerStats;
 struct HitData;
+class TickState;
 
 //Built through DelusiveFactory<Talisman>, so it loads, saves and clones like everything else.
 //The type sets maxHP and textures; a talisman's own state (hp, broken) is what gets saved.
@@ -61,6 +62,9 @@ public:
 	virtual std::string GetBaseTexture() const;
 	virtual std::string GetGlyphTexture() const;
 	virtual std::string GetStringTexture() const;
+
+	//Dev rewind: hp and broken state
+	void SyncTick(TickState&);
 
 	virtual void Reset() { hp = maxHP; isBroken = false; } //TODO: Write a graphical reset
 

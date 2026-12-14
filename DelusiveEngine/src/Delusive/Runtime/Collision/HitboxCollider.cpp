@@ -1,6 +1,7 @@
 #include <Delusive/Runtime/Collision/HitboxCollider.h>
 #include <Delusive/Runtime/Core/DelusiveRegistry.h>
 #include <algorithm>
+#include <Delusive/Runtime/Core/TickState.h>
 
 HitboxCollider::HitboxCollider(DelusiveInstance& instance)
 	: ColliderComponent(instance)
@@ -29,4 +30,10 @@ bool HitboxCollider::Strike(Agent* target) {
 	if (std::find(struck.begin(), struck.end(), target) != struck.end()) return false;
 	struck.push_back(target);
 	return true;
+}
+
+void HitboxCollider::SyncTick(TickState& state) {
+	ColliderComponent::SyncTick(state);
+	state.Sync(strike);
+	state.Sync(struck);
 }

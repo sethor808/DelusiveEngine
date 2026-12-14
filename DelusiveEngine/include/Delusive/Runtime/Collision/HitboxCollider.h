@@ -15,6 +15,7 @@ public:
 
 	void RegisterProperties() override;
 	void Update(float) override {};
+	void SyncTick(TickState&) override;
 	void OnCollision(ColliderComponent*) override;
 
 	const char* GetType() const override {

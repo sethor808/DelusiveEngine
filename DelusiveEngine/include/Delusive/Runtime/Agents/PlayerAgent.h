@@ -16,6 +16,7 @@ public:
     void LinkScene(Scene* scene) override;
 
 	void Update(float deltaTime) override;
+	void SyncTick(TickState&) override;
 	void HandleInput(const PlayerInputState&);
 	std::string GetType() const override;
 	void RegisterProperties() override;

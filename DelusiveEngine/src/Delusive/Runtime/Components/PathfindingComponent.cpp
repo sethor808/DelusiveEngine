@@ -4,6 +4,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <fstream>
+#include <Delusive/Runtime/Core/TickState.h>
 
 PathfindingComponent::PathfindingComponent(DelusiveInstance& instance)
     : Component(instance)
@@ -37,4 +38,10 @@ void PathfindingComponent::DrawImGui() {
 
 void PathfindingComponent::RequestPath(glm::vec2 start, glm::vec2 end) {
     //currentPath = pathfindingSystem.FindPath(start, end);
+}
+
+void PathfindingComponent::SyncTick(TickState& state) {
+	Component::SyncTick(state);
+	state.Sync(currentPath);
+	state.Sync(currentWaypoint);
 }

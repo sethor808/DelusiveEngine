@@ -2,6 +2,8 @@
 #include <string>
 #include <vector>
 
+class TickState;
+
 //Decides whether a scene's world advances each tick. Every stop goes through here:
 //holds (pause menus, cutscenes) last until their source releases them; freezes (hit
 //stop) last a number of ticks. Time scale slows the world by skipping ticks, so frame
@@ -29,6 +31,8 @@ public:
 	//freezes count real ticks, so slow motion never stretches a hit stop
 	bool Advance();
 	void Reset();
+	//Dev rewind: the freeze and slow motion in progress; holds belong to the UI and dev keys
+	void SyncTick(TickState&);
 
 private:
 	struct Scale {

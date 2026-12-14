@@ -2,6 +2,7 @@
 #include <Delusive/Runtime/Utils/DelusiveMacros.h>
 #include <algorithm>
 #include <cmath>
+#include <Delusive/Runtime/Core/TickState.h>
 
 void WorldClock::SetHold(const std::string& source, bool held) {
 	auto found = std::find(holds.begin(), holds.end(), source);
@@ -49,4 +50,9 @@ void WorldClock::Reset() {
 	freezeTicks = 0;
 	steps = 0;
 	scaledTicks = 0.0f;
+}
+
+void WorldClock::SyncTick(TickState& state) {
+	state.Sync(freezeTicks);
+	state.Sync(scaledTicks);
 }

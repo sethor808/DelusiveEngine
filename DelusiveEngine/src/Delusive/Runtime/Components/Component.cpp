@@ -10,6 +10,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <sstream>
+#include <Delusive/Runtime/Core/TickState.h>
 
 Component::Component(DelusiveInstance& instance)
     :   instance(instance),
@@ -63,4 +64,10 @@ void Component::Serialize(DelusiveParser::DataBlock& out) const {
 
 void Component::CollectOwned(std::vector<DelusiveParser::DataBlock>& out) const {
 	registry->Collect(out);
+}
+
+void Component::SyncTick(TickState& state) {
+	state.Sync(enabled);
+	state.Sync(toDelete);
+	if (transform) state.Sync(*transform);
 }

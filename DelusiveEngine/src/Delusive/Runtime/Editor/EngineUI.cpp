@@ -51,7 +51,7 @@ namespace {
 		{ "Right-click an asset", "Rename, duplicate or delete it" },
 		{ "", "Play" },
 		{ "F5", "Pause / resume the world" },
-		{ "F6", "Step one tick (pauses first)" },
+		{ "F4 / F6", "Step one tick back / forward (pauses first, hold to repeat)" },
 		{ "F7 / F8", "Slower / faster (1, 1/2, 1/4, 1/8)" },
 		{ "", "Scene" },
 		{ "Click / drag", "Select / move an agent" },
@@ -260,10 +260,18 @@ void EngineUI::TimeControls(Scene& scene) {
 		return;
 	}
 
+	//The last ten seconds are kept so F4 can step back through them
+	scene.RecordTicks(true);
+
 	if (!ImGui::GetIO().WantTextInput) {
 		if (ImGui::IsKeyPressed(ImGuiKey_F5, false)) devPaused = !devPaused;
+		if (ImGui::IsKeyPressed(ImGuiKey_F4)) {
+			if (devPaused) scene.StepBackTick();
+			devPaused = true;
+		}
+		//Replays kept ticks after a step back, then runs new ones
 		if (ImGui::IsKeyPressed(ImGuiKey_F6)) {
-			if (devPaused) scene.GetClock().Step();
+			if (devPaused && !scene.StepForwardTick()) scene.GetClock().Step();
 			devPaused = true;
 		}
 		if (ImGui::IsKeyPressed(ImGuiKey_F7, false)) devSpeed = std::min(devSpeed + 1, DevSpeedCount - 1);
@@ -605,7 +613,8 @@ void EngineUI::RenderStatusBar(Scene& scene) {
 
 			if (playing && (devPaused || devSpeed > 0)) {
 				const ImVec4 devColour(1.0f, 0.85f, 0.3f, 1.0f);
-				if (devPaused) ImGui::TextColored(devColour, "PAUSED - F6 steps, F5 resumes");
+				if (devPaused) ImGui::TextColored(devColour, "PAUSED - F4/F6 step, F5 resumes");
+				if (const int back = scene.GetTicksBack(); back > 0) ImGui::TextColored(devColour, "%d ticks back", back);
 				if (devSpeed > 0) ImGui::TextColored(devColour, "Speed %s", DevSpeedNames[devSpeed]);
 				ImGui::Separator();
 			}

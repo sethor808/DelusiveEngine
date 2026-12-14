@@ -4,6 +4,7 @@
 #include <Delusive/Runtime/Core/DelusiveRegistry.h>
 #include <iostream>
 #include <glm/glm.hpp>
+#include <Delusive/Runtime/Core/TickState.h>
 
 BasicRanged::BasicRanged(Agent* owner) : BasicFollow(owner) { // Call base class constructor
     this->owner = owner;
@@ -118,3 +119,12 @@ void BasicRanged::Update(float deltaTime) {
 }
 
 
+
+void BasicRanged::SyncTick(TickState& state) {
+	BasicFollow::SyncTick(state);
+	state.Sync(currentState);
+	state.Sync(bufferState);
+	state.Sync(transitionTimer);
+	state.Sync(attackTimer);
+	state.Sync(isTransitioning);
+}

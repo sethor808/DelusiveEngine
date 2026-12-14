@@ -8,6 +8,7 @@ public:
 	//Virtual function overrides
 	void DrawImGui() override;
 	void Update(float deltaTime) override;
+	void SyncTick(TickState&) override;
 	void Draw(const glm::mat4& projection) const override {};
 
 	const char* GetType() const override {

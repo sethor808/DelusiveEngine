@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <iomanip>
 #include <sstream>
+#include <Delusive/Runtime/Core/TickState.h>
 
 using namespace DelusiveAnimation;
 
@@ -376,4 +377,20 @@ void AnimatorComponent::DrawImGui() {
             ImGui::PopID();
         }
     }
+}
+
+void AnimatorComponent::SyncTick(TickState& state) {
+	Component::SyncTick(state);
+	state.Sync(flagValues);
+	state.Sync(currentBranch);
+	state.Sync(currentFrame);
+	state.Sync(tickInFrame);
+	state.Sync(playing);
+	//Rebuilds the frame's sprite and boxes; the box pool only grows, so each box lands in the slot it had
+	if (state.IsLoading()) ApplyFrame();
+
+	size_t count = frameColliders.size();
+	state.Sync(count);
+	if (state.IsLoading() && count > frameColliders.size()) return;
+	for (size_t i = 0; i < count; ++i) frameColliders[i]->SyncTick(state);
 }

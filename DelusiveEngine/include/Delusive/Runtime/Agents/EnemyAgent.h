@@ -10,6 +10,7 @@ public:
 
 	//Overrides
 	void Update(float deltaTime) override;
+	void SyncTick(TickState&) override;
 	void Draw(const glm::mat4& projection) const override;
 	void DrawImGui() ;
 	std::string GetType() const override;

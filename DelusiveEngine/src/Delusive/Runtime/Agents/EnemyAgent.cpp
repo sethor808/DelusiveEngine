@@ -1,6 +1,7 @@
 #include <Delusive/Runtime/Agents/EnemyAgent.h>
 #include <Delusive/Runtime/Components/DelusiveComponents.h>
 #include <Delusive/Runtime/Collision/HitData.h>
+#include <Delusive/Runtime/Core/TickState.h>
 
 EnemyAgent::EnemyAgent(DelusiveInstance& instance)
     : Agent(instance)
@@ -71,4 +72,13 @@ bool EnemyAgent::HitEvent(const HitData& hit) {
 	damageTaken += hit.damage;
 	if (GetHealth() <= 0) Destroy();
 	return true;
+}
+
+void EnemyAgent::SyncTick(TickState& state) {
+	Agent::SyncTick(state);
+	state.Sync(target);
+	state.Sync(damageTaken);
+	state.Sync(velocity);
+	state.Sync(acceleration);
+	state.Sync(impulse);
 }

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <Delusive/Runtime/Core/TickState.h>
 
 EnemySpawner::EnemySpawner() {
 	RegisterProperties();
@@ -72,4 +73,11 @@ glm::vec2 EnemySpawner::RandomOffset() const {
 
 	const float a = angle(rng);
 	return glm::vec2(std::cos(a), std::sin(a)) * distance(rng);
+}
+
+void EnemySpawner::SyncTick(TickState& state) {
+	BehaviourScript::SyncTick(state);
+	state.Sync(timer);
+	state.Sync(spawned);
+	state.Sync(alive);
 }

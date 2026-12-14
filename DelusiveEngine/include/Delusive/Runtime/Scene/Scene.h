@@ -11,6 +11,8 @@
 #include <Delusive/Runtime/Core/WorldClock.h>
 #include <Delusive/Runtime/Scene/DelusiveSystems.h>
 #include <Delusive/Runtime/Core/UUID.h>
+#include <cstddef>
+#include <deque>
 
 //Forward declarations
 class Agent;
@@ -67,6 +69,14 @@ public:
 	void PlayHitEffects(const HitData&);
 	//Pause and hit stop both stop the world through the clock
 	WorldClock& GetClock() { return clock; }
+
+	//Dev rewind: while recording, every world tick is kept so play can step back through it.
+	//Turning it off drops what was kept
+	void RecordTicks(bool record);
+	bool StepBackTick();
+	//After a step back, replays the next kept tick; false once at the newest
+	bool StepForwardTick();
+	int GetTicksBack() const;
 	void Draw(const ColliderRenderer& renderer, const glm::mat4& projection) const;
 	void HandleInput(const PlayerInputState& input);
 	//UI elements are placed in their own space, so the UI gets its own mouse position
@@ -113,6 +123,25 @@ private:
 	std::vector<std::unique_ptr<SceneSystem>> systems;
 
 	WorldClock clock;
+
+	struct TickSnapshot {
+		std::vector<Agent*> agents;
+		std::vector<Agent*> spawned;
+		std::vector<std::byte> data;
+	};
+	std::deque<TickSnapshot> ticks;
+	size_t tickCursor = 0;
+	bool recordTicks = false;
+	//Agents out of play that a kept tick still needs - destroyed, or stepped back past their spawn
+	std::vector<std::unique_ptr<Agent>> retired;
+
+	void SaveTick();
+	void LoadTick(TickSnapshot&);
+	void SyncTick(TickSnapshot&, bool loading);
+	//A live tick after a step back replaces the kept future
+	void DropFutureTicks();
+	void ClearTicks();
+	void PruneRetired();
 
 	//Draw scratch, cleared and refilled each frame so drawing does not allocate
 	struct RenderEntry {

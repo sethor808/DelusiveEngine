@@ -6,6 +6,7 @@
 #include <vector>
 
 class Agent;
+class TickState;
 
 //A collider resolved to world space once per tick. Colliders never rotate, so a box is
 //exactly its bounds; circles and lines keep their own data for the exact test.
@@ -30,6 +31,8 @@ public:
 
 	//Shared with ColliderRenderer so what is drawn is exactly what collides
 	static WorldShape BuildShape(const ColliderComponent&);
+	//Dev rewind: which colliders were touching, so enter events fire the same way again
+	void SyncTick(TickState&);
 
 private:
 	struct Contact {

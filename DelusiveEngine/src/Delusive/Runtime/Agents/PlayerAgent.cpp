@@ -9,6 +9,7 @@
 #include <iostream>
 #include <cmath>
 #include <Delusive/Runtime/Collision/HitData.h>
+#include <Delusive/Runtime/Core/TickState.h>
 
 namespace {
 	struct ChainStep {
@@ -345,4 +346,25 @@ void PlayerAgent::LoadFromInventory() {
 	//Empty keeps the defaults for scenes without an equip screen
 	if (!loadout.empty()) talismans = std::move(loadout);
 	RecalculateStats();
+}
+
+void PlayerAgent::SyncTick(TickState& state) {
+	Agent::SyncTick(state);
+	state.Sync(modified);
+	state.Sync(velocity);
+	state.Sync(impulse);
+	state.Sync(dodgeDir);
+	state.Sync(dodging);
+	state.Sync(dodgeTimer);
+	state.Sync(inputLockTimer);
+	state.Sync(dodgeBufferTimer);
+	state.Sync(invulTimer);
+	state.Sync(weaponIndex);
+	state.Sync(swapLockTimer);
+	state.Sync(chainStep);
+	state.Sync(attackTimer);
+	state.Sync(attackBufferTimer);
+	//Last, since the equip screen can swap the loadout mid-play
+	if (!state.SyncCount(talismans.size())) return;
+	for (auto& talisman : talismans) talisman->SyncTick(state);
 }

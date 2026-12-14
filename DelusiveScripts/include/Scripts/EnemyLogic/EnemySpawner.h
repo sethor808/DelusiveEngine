@@ -15,6 +15,7 @@ public:
 	std::string GetType() const override { return "EnemySpawner"; }
 
 	void Update(float deltaTime) override;
+	void SyncTick(TickState&) override;
 
 private:
 	//Agent file name in the agents folder, without the extension
