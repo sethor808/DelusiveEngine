@@ -19,9 +19,11 @@ class CameraAgent;
 //fields and components on the right, and the game view between them where agents are
 //clicked to select and dragged to move. Every edit can be undone - the whole scene is
 //snapshotted as the blocks it would save, and restored by rebuilding from them.
+//The Agent Editor is the same panels on a scene holding just the agent being edited.
 class SceneEditor {
 public:
-    explicit SceneEditor(DelusiveInstance&);
+	//agentOnly: the Agent Editor - no systems, and only components are added or removed
+	explicit SceneEditor(DelusiveInstance&, bool agentOnly = false);
 
     //playing: scene is the play copy - shown live, but not recorded or picked in the view
     void Render(Scene&, bool playing);
@@ -45,9 +47,9 @@ public:
 
     void LinkEditorCamera(CameraAgent* cam) { editorCamera = cam; }
 
-    //Window names - EngineUI docks them into the scene layout the first time
-    static constexpr const char* HierarchyWindow = "Hierarchy###SceneHierarchy";
-    static constexpr const char* InspectorWindow = "Inspector###SceneInspector";
+	//Window names - EngineUI docks them into the mode's layout the first time
+	const char* HierarchyWindow() const;
+	const char* InspectorWindow() const;
 
 private:
     using Blocks = std::vector<DelusiveParser::DataBlock>;
@@ -65,6 +67,7 @@ private:
 
     DelusiveInstance& instance;
     CameraAgent* editorCamera = nullptr;
+	bool agentOnly = false;
 
     Selection selection;
     //The component whose editor mode is on (collider handles); resolved by id to turn it off
@@ -116,6 +119,8 @@ private:
     void HierarchyPanel(Scene&, bool playing);
     void InspectorPanel(Scene&, bool playing);
     void AddMenu(Scene&);
+	//Popup listing component types; picks are added to the agent
+	void AddComponentMenu(const char* popup, const UUID& agent);
     void Shortcuts(Scene&);
     //Arrow keys move the selected agent a pixel, or a unit with Shift
     void Nudge(Scene&);

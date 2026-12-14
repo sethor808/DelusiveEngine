@@ -29,13 +29,13 @@ struct FrameStats {
 
 class AnimatorEditor;
 class SceneEditor;
+class EditorLog;
 class UICanvas;
 class UIElement;
 
 class EngineUI {
 public:
 	//Window names the default layouts dock
-	static constexpr const char* AgentPanelWindow = "Agent###AgentEditorPanel";
 	static constexpr const char* UIBuilderPanelWindow = "UIBuilderPanel";
 	EngineUI(GameManager&);
 	~EngineUI();
@@ -51,9 +51,11 @@ public:
 	void RenderAgentEditor(Scene& scene);
 	void RenderAnimatorEditor(Scene& scene);
 	void RenderUIBuilder(Scene& scene);
-	void RenderGameView(Scene& scene);
 
     void LinkEditorCamera(CameraAgent* cam);
+	void LinkLog(EditorLog* editorLog) { log = editorLog; }
+	//Game View always looks through the scene's own camera
+	bool ShowsGameView() const { return currentMode == EditorMode::GameView; }
     //Switches mode and opens an asset as if picked from the asset list
     void StartIn(Scene&, EditorMode, const std::string& asset);
 	//Main window close - true when nothing is unsaved, otherwise asks first and approves later
@@ -71,12 +73,10 @@ private:
 	EditorMode currentMode = EditorMode::SceneEditor;
 	std::string selectedAsset = "None";
 	std::vector<std::string> loadedAssets;
-	AgentType selectedAgentType = AgentType::None;
 
     //General containers
     char assetNameBuffer[64] = "";
     char renameBuffer[64] = "";
-    char descBuffer[256] = "";
     std::string assetToDelete = "";
 
     //Popup flags
@@ -87,14 +87,11 @@ private:
 	//Scene mode lives in its own class
 	std::unique_ptr<SceneEditor> sceneEditor;
 
-	//Agent editor specifics
-	bool isDraggingCollider = false;
+	//Agent mode is the scene panels on a scene holding only the agent being edited
+	std::unique_ptr<SceneEditor> agentEditor;
 
-	Component* selectedComponent = nullptr;
-	bool agentSelected = true;
-
-	//Agent editor state as last saved, to tell when it has changed
-	std::vector<DelusiveParser::DataBlock> agentSaved;
+	EditorLog* log = nullptr;
+	bool showLog = false;
 
 	//Unsaved-changes prompt - what to do once the user saves or drops the changes
 	std::function<void(Scene&)> pendingAction;
@@ -148,7 +145,12 @@ private:
 	void ToggleFreeCamera(Scene&);
 	bool HasOpenAsset() const;
 	bool HasUnsavedChanges();
-	void MarkAgentSaved(Scene&);
+	//Scene and Game View show the same scene file
+	bool ShowsScene() const;
+	//The scene or agent editor behind the current mode, or null
+	SceneEditor* ActiveSceneEditor() const;
+	//Right-aligned to end at right; shows how many errors came in since the log was last open
+	void LogButton(float right);
 	bool SaveCurrent(Scene&);
 	//Runs the action now, or after the unsaved-changes prompt
 	void Guarded(std::function<void(Scene&)>);

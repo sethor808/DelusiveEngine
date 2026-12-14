@@ -95,9 +95,16 @@ namespace {
     }
 }
 
-SceneEditor::SceneEditor(DelusiveInstance& instance)
-    : instance(instance)
-{
+SceneEditor::SceneEditor(DelusiveInstance& instance, bool agentOnly)
+	: instance(instance), agentOnly(agentOnly) {
+}
+
+const char* SceneEditor::HierarchyWindow() const {
+	return agentOnly ? "Agent###AgentHierarchy" : "Hierarchy###SceneHierarchy";
+}
+
+const char* SceneEditor::InspectorWindow() const {
+	return agentOnly ? "Inspector###AgentInspector" : "Inspector###SceneInspector";
 }
 
 #pragma region History
@@ -114,8 +121,10 @@ void SceneEditor::SceneLoaded(Scene& scene) {
     checkPending = false;
     movingAgent = movedAgent = pressInView = false;
     deferred.clear();
+	//The Agent Editor opens on its agent's own fields
+	if (agentOnly && !scene.GetAgents().empty()) SelectAgent(scene.GetAgents().front()->GetID());
     saved = Capture(scene);
-    history.Reset({ saved, {} });
+    history.Reset({ saved, selection });
     started = true;
 }
 
@@ -298,12 +307,14 @@ void SceneEditor::ViewMouse(Scene& scene) {
     const bool down = io.MouseDown[ImGuiMouseButton_Left] && pressInView;
     const bool pressed = down && io.MouseClicked[ImGuiMouseButton_Left];
 
-    //Handles of the selected collider win over picking whatever sits under them
+    //Handles of the selected collider win over picking whatever sits under them.
+	//The agent itself stays put in the Agent Editor, so a selected sprite drags there too.
     bool collidersDragging = false;
-    if (auto* collider = dynamic_cast<ColliderComponent*>(SelectedComponent(scene))) {
-        collider->HandleMouse(world, down);
-        collidersDragging = collider->IsDraggingHandle();
-    }
+	Component* handles = SelectedComponent(scene);
+	if (handles && (agentOnly || dynamic_cast<ColliderComponent*>(handles))) {
+		handles->HandleMouse(world, down);
+		collidersDragging = handles->IsDraggingHandle();
+	}
     if (collidersWereDragging && !collidersDragging) Touch();
     collidersWereDragging = collidersDragging;
     if (collidersDragging) return;
@@ -314,7 +325,7 @@ void SceneEditor::ViewMouse(Scene& scene) {
             if (!(selection.kind == Selection::Kind::Agent && selection.id == picked->GetID()))
                 SelectAgent(picked->GetID());
             grabOffset = picked->GetTransform().position - world;
-            movingAgent = true;
+			movingAgent = !agentOnly;
             movedAgent = false;
         }
         else {
@@ -376,10 +387,10 @@ void SceneEditor::Shortcuts(Scene& scene) {
 
     if (ImGui::IsKeyPressed(ImGuiKey_Delete, false)) {
         if (SelectedComponent(scene)) RemoveComponent(selection.id, selection.component);
-        else if (SelectedAgent(scene)) DeleteAgent(selection.id);
+        else if (SelectedAgent(scene) && !agentOnly) DeleteAgent(selection.id);
         else if (SelectedSystem(scene)) RemoveSystem(selection.id);
     }
-    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_D) && SelectedAgent(scene)) DuplicateAgent(selection.id);
+	if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_D) && SelectedAgent(scene) && !agentOnly) DuplicateAgent(selection.id);
     if (ImGui::IsKeyPressed(ImGuiKey_F, false) && SelectedAgent(scene)) Focus(scene, selection.id);
     if (ImGui::IsKeyPressed(ImGuiKey_Home, false) && editorCamera) {
         editorCamera->SetPan(glm::vec2(0.0f));
@@ -390,7 +401,7 @@ void SceneEditor::Shortcuts(Scene& scene) {
 
 void SceneEditor::Nudge(Scene& scene) {
 	Agent* agent = SelectedAgent(scene);
-	if (!agent || movingAgent) return;
+	if (!agent || movingAgent || agentOnly) return;
 
 	glm::vec2 step(0.0f);
 	if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) step.x -= 1.0f;
@@ -576,27 +587,45 @@ void SceneEditor::AddMenu(Scene& scene) {
     ImGui::EndPopup();
 }
 
+void SceneEditor::AddComponentMenu(const char* popup, const UUID& agentID) {
+	if (!ImGui::BeginPopup(popup)) return;
+	const std::string type = DelusiveComponentFactory::DrawComponentAddMenu();
+	if (!type.empty()) {
+		AddComponent(agentID, type);
+		ImGui::CloseCurrentPopup();
+	}
+	ImGui::EndPopup();
+}
+
 void SceneEditor::HierarchyPanel(Scene& scene, bool playing) {
-    if (!ImGui::Begin(HierarchyWindow)) {
+    if (!ImGui::Begin(HierarchyWindow())) {
         ImGui::End();
         return;
     }
 
-    //Scene name - the buffer follows the scene except while it is being typed in
-    if (!editingSceneName) std::snprintf(sceneName, sizeof(sceneName), "%s", scene.GetName().c_str());
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::InputTextWithHint("##SceneName", "Scene name", sceneName, sizeof(sceneName)))
-        scene.SetName(sceneName);
-    editingSceneName = ImGui::IsItemActive();
+	//The agent's name is its file's own, edited in the inspector
+	if (!agentOnly) {
+		//Scene name - the buffer follows the scene except while it is being typed in
+		if (!editingSceneName) std::snprintf(sceneName, sizeof(sceneName), "%s", scene.GetName().c_str());
+		ImGui::SetNextItemWidth(-FLT_MIN);
+		if (ImGui::InputTextWithHint("##SceneName", "Scene name", sceneName, sizeof(sceneName)))
+			scene.SetName(sceneName);
+		editingSceneName = ImGui::IsItemActive();
+	}
 
-    ImGui::BeginDisabled(playing);
-    if (ImGui::Button("+ Add")) ImGui::OpenPopup("AddToScene");
-    ImGui::EndDisabled();
-    AddMenu(scene);
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::InputTextWithHint("##Filter", "Filter", filter.InputBuf, IM_ARRAYSIZE(filter.InputBuf)))
-        filter.Build();
+	Agent* edited = agentOnly && !scene.GetAgents().empty() ? scene.GetAgents().front().get() : nullptr;
+	ImGui::BeginDisabled(playing || (agentOnly && !edited));
+	if (ImGui::Button(agentOnly ? "+ Add component" : "+ Add")) ImGui::OpenPopup("AddToScene");
+	ImGui::EndDisabled();
+	if (edited) AddComponentMenu("AddToScene", edited->GetID());
+	else AddMenu(scene);
+	//One agent's components need no filter
+	if (!agentOnly) {
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(-FLT_MIN);
+		if (ImGui::InputTextWithHint("##Filter", "Filter", filter.InputBuf, IM_ARRAYSIZE(filter.InputBuf)))
+			filter.Build();
+	}
     ImGui::Separator();
 
     ImGui::BeginChild("Tree");
@@ -605,7 +634,7 @@ void SceneEditor::HierarchyPanel(Scene& scene, bool playing) {
     auto& systems = scene.GetSystems();
     char header[64];
     std::snprintf(header, sizeof(header), "Systems (%d)###Systems", (int)systems.size());
-    if (ImGui::TreeNodeEx(header, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) {
+	if (!agentOnly && ImGui::TreeNodeEx(header, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) {
         for (auto& sys : systems) {
             if (!sys) continue;
             const std::string label = SystemLabel(*sys);
@@ -624,10 +653,10 @@ void SceneEditor::HierarchyPanel(Scene& scene, bool playing) {
         ImGui::TreePop();
     }
 
-    //Agents, each opening into its components
+    //Agents, each opening into its components; the Agent Editor's one agent sits at the top
     auto& agents = scene.GetAgents();
     std::snprintf(header, sizeof(header), "Agents (%d)###Agents", (int)agents.size());
-    if (ImGui::TreeNodeEx(header, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) {
+	if (agentOnly || ImGui::TreeNodeEx(header, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) {
         for (auto& owned : agents) {
             if (!owned) continue;
             Agent& agent = *owned;
@@ -646,6 +675,7 @@ void SceneEditor::HierarchyPanel(Scene& scene, bool playing) {
             if (agent.GetComponents().empty()) flags |= ImGuiTreeNodeFlags_Leaf;
             //Selecting a component reveals it
             if (agentSelected && selection.component.IsValid() && revealComponent) ImGui::SetNextItemOpen(true);
+			else if (agentOnly) ImGui::SetNextItemOpen(true, ImGuiCond_Once);
 
             const bool open = ImGui::TreeNodeEx("##agent", flags, "%s", label.c_str());
             if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen()) SelectAgent(agentID);
@@ -659,8 +689,17 @@ void SceneEditor::HierarchyPanel(Scene& scene, bool playing) {
             }
             if (ImGui::BeginPopupContextItem("AgentMenu")) {
                 if (ImGui::MenuItem("Focus", "F")) Focus(scene, agentID);
-                if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, !playing)) DuplicateAgent(agentID);
-                if (ImGui::MenuItem("Delete", "Del", false, !playing)) DeleteAgent(agentID);
+				if (agentOnly) {
+					if (ImGui::BeginMenu("Add component", !playing)) {
+						const std::string type = DelusiveComponentFactory::DrawComponentAddMenu();
+						if (!type.empty()) AddComponent(agentID, type);
+						ImGui::EndMenu();
+					}
+				}
+				else {
+					if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, !playing)) DuplicateAgent(agentID);
+					if (ImGui::MenuItem("Delete", "Del", false, !playing)) DeleteAgent(agentID);
+				}
                 ImGui::EndPopup();
             }
 
@@ -689,7 +728,7 @@ void SceneEditor::HierarchyPanel(Scene& scene, bool playing) {
             }
             ImGui::PopID();
         }
-        ImGui::TreePop();
+		if (!agentOnly) ImGui::TreePop();
     }
 
     ImGui::EndChild();
@@ -701,7 +740,7 @@ void SceneEditor::HierarchyPanel(Scene& scene, bool playing) {
 #pragma region Inspector
 
 void SceneEditor::InspectorPanel(Scene& scene, bool playing) {
-    if (!ImGui::Begin(InspectorWindow)) {
+    if (!ImGui::Begin(InspectorWindow())) {
         ImGui::End();
         return;
     }
@@ -768,15 +807,11 @@ void SceneEditor::InspectorPanel(Scene& scene, bool playing) {
         ImGui::BeginDisabled(playing);
         if (ImGui::Button("Add component", ImVec2(-FLT_MIN, 0.0f))) ImGui::OpenPopup("AddComponent");
         ImGui::EndDisabled();
-        if (ImGui::BeginPopup("AddComponent")) {
-            const std::string type = DelusiveComponentFactory::DrawComponentAddMenu();
-            if (!type.empty()) {
-                AddComponent(agentID, type);
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::EndPopup();
-        }
+		AddComponentMenu("AddComponent", agentID);
     }
+	else if (agentOnly) {
+		ImGui::TextDisabled("Select the agent or one of its components - in the list, or click it in the view.");
+	}
     else {
         ImGui::TextDisabled("Select an agent or system - in the hierarchy, or click it in the view.");
     }
@@ -823,7 +858,8 @@ void SceneEditor::PopulateNewScene(Scene& scene) {
 }
 
 void SceneEditor::DrawStatusItems(Scene& scene) {
-	ImGui::Text("%d agents, %d systems", (int)scene.GetAgents().size(), (int)scene.GetSystems().size());
+	if (agentOnly && !scene.GetAgents().empty()) ImGui::Text("%d components", (int)scene.GetAgents().front()->GetComponents().size());
+	else ImGui::Text("%d agents, %d systems", (int)scene.GetAgents().size(), (int)scene.GetSystems().size());
 	ImGui::Separator();
 	const glm::vec2 world = MouseWorld(instance);
 	ImGui::Text("Cursor %.2f, %.2f", world.x, world.y);
@@ -832,5 +868,6 @@ void SceneEditor::DrawStatusItems(Scene& scene) {
 		ImGui::Text("Zoom %d%%", static_cast<int>(std::lround(editorCamera->GetZoom() * 100.0f)));
 	}
 	ImGui::Separator();
-	ImGui::TextDisabled("Middle/right-drag pan, wheel zoom, Home reset, arrows nudge (Shift = 1 unit)");
+	if (agentOnly) ImGui::TextDisabled("Middle/right-drag pan, wheel zoom, Home reset, drag a selected sprite or collider to place it");
+	else ImGui::TextDisabled("Middle/right-drag pan, wheel zoom, Home reset, arrows nudge (Shift = 1 unit)");
 }

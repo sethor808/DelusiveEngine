@@ -10,6 +10,7 @@
 #include <Delusive/Runtime/UI/DelusiveUIRegistry.h>
 #include <Delusive/Runtime/Editor/AnimatorEditor.h>
 #include <Delusive/Runtime/Editor/SceneEditor.h>
+#include <Delusive/Runtime/Editor/EditorLog.h>
 #include <Delusive/Runtime/Core/DelusiveLibrary.h>
 #include <imgui/imgui_internal.h>
 #include <glm/gtc/type_ptr.hpp>
@@ -35,7 +36,7 @@ namespace {
 		{ EditorMode::AgentEditor, "Agent", "Build one reusable agent (a character or prop), saved as an .agent file" },
 		{ EditorMode::AnimatorEditor, "Animator", "Frames, hit/hurt boxes and transitions for a character's animation set" },
 		{ EditorMode::UIBuilder, "UI", "Menus and HUD canvases" },
-		{ EditorMode::GameView, "Game", "Placeholder - not built yet" },
+		{ EditorMode::GameView, "Game", "The scene as the player sees it, through its camera - press Play to try it" },
 	};
 
 	//An entry without keys starts a new group
@@ -46,7 +47,7 @@ namespace {
 	const Shortcut ShortcutSheet[] = {
 		{ "", "Everywhere" },
 		{ "Ctrl+S", "Save" },
-		{ "Ctrl+Z", "Undo (scene and animator)" },
+		{ "Ctrl+Z", "Undo (scene, agent and animator)" },
 		{ "Ctrl+Y / Ctrl+Shift+Z", "Redo" },
 		{ "Right-click an asset", "Rename, duplicate or delete it" },
 		{ "", "Play" },
@@ -89,6 +90,7 @@ EngineUI::EngineUI(GameManager& game)
 
     animatorEditor = std::make_unique<AnimatorEditor>(instance);
     sceneEditor = std::make_unique<SceneEditor>(instance);
+	agentEditor = std::make_unique<SceneEditor>(instance, true);
 
     currentMode = EditorMode::SceneEditor;
     loadedAssets = LoadSceneList();
@@ -99,12 +101,25 @@ EngineUI::~EngineUI() = default;
 void EngineUI::LinkEditorCamera(CameraAgent* cam) {
     editorCamera = cam;
     sceneEditor->LinkEditorCamera(cam);
+	agentEditor->LinkEditorCamera(cam);
+}
+
+bool EngineUI::ShowsScene() const {
+	return currentMode == EditorMode::SceneEditor || currentMode == EditorMode::GameView;
+}
+
+SceneEditor* EngineUI::ActiveSceneEditor() const {
+	switch (currentMode) {
+	case EditorMode::SceneEditor: return sceneEditor.get();
+	case EditorMode::AgentEditor: return agentEditor.get();
+	default: return nullptr;
+	}
 }
 
 const char* ViewModeToString(EditorMode mode) {
     switch (mode) {
     case EditorMode::SceneEditor: return "Scene Editor";
-    case EditorMode::AgentEditor: return "Agent Editor";
+	case EditorMode::AgentEditor: return "Agent Editor Panels"; //Renamed with the rebuild so the new panels get docked
     case EditorMode::AnimatorEditor: return "Animator";
     case EditorMode::UIBuilder: return "UI Builder";
     case EditorMode::GameView: return "Game View";
@@ -162,10 +177,12 @@ void EngineUI::Render(Scene& topBarScene) {
     case EditorMode::UIBuilder:
         RenderUIBuilder(scene);
         break;
-    case EditorMode::GameView:
-        RenderGameView(scene);
-        break;
+	case EditorMode::GameView:
+		//Nothing of the editor covers the game here
+		break;
     }
+
+	if (log && showLog) log->DrawImGui(&showLog);
 }
 
 void EngineUI::DockSpace() {
@@ -189,13 +206,15 @@ void EngineUI::BuildDefaultLayout(ImGuiID dockID) {
     };
 
     switch (currentMode) {
-    case EditorMode::SceneEditor: {
-        const ImGuiID left = Split(ImGuiDir_Left, 0.18f);
-        const ImGuiID right = Split(ImGuiDir_Right, 0.34f);
-        ImGui::DockBuilderDockWindow(SceneEditor::HierarchyWindow, left);
-        ImGui::DockBuilderDockWindow(SceneEditor::InspectorWindow, right);
-        break;
-    }
+	case EditorMode::SceneEditor:
+	case EditorMode::AgentEditor: {
+		const SceneEditor* editor = ActiveSceneEditor();
+		const ImGuiID left = Split(ImGuiDir_Left, 0.18f);
+		const ImGuiID right = Split(ImGuiDir_Right, 0.34f);
+		ImGui::DockBuilderDockWindow(editor->HierarchyWindow(), left);
+		ImGui::DockBuilderDockWindow(editor->InspectorWindow(), right);
+		break;
+	}
     case EditorMode::AnimatorEditor: {
         const ImGuiID bottom = Split(ImGuiDir_Down, 0.28f);
         const ImGuiID left = Split(ImGuiDir_Left, 0.22f);
@@ -206,9 +225,6 @@ void EngineUI::BuildDefaultLayout(ImGuiID dockID) {
         ImGui::DockBuilderDockWindow(AnimatorEditor::CanvasWindow, centre);
         break;
     }
-    case EditorMode::AgentEditor:
-        ImGui::DockBuilderDockWindow(AgentPanelWindow, Split(ImGuiDir_Right, 0.3f));
-        break;
     case EditorMode::UIBuilder:
         ImGui::DockBuilderDockWindow(UIBuilderPanelWindow, Split(ImGuiDir_Right, 0.3f));
         break;
@@ -219,31 +235,25 @@ void EngineUI::BuildDefaultLayout(ImGuiID dockID) {
 }
 
 bool EngineUI::CanUndo() const {
-    switch (currentMode) {
-    case EditorMode::SceneEditor: return !gameManager.IsPlaying() && sceneEditor->CanUndo();
-    case EditorMode::AnimatorEditor: return animatorEditor->CanUndo();
-    default: return false;
-    }
+	if (const SceneEditor* editor = ActiveSceneEditor()) return !gameManager.IsPlaying() && editor->CanUndo();
+	return currentMode == EditorMode::AnimatorEditor && animatorEditor->CanUndo();
 }
 
 bool EngineUI::CanRedo() const {
-    switch (currentMode) {
-    case EditorMode::SceneEditor: return !gameManager.IsPlaying() && sceneEditor->CanRedo();
-    case EditorMode::AnimatorEditor: return animatorEditor->CanRedo();
-    default: return false;
-    }
+	if (const SceneEditor* editor = ActiveSceneEditor()) return !gameManager.IsPlaying() && editor->CanRedo();
+	return currentMode == EditorMode::AnimatorEditor && animatorEditor->CanRedo();
 }
 
 void EngineUI::Undo(Scene& scene) {
-    if (!CanUndo()) return;
-    if (currentMode == EditorMode::SceneEditor) sceneEditor->Undo(scene);
-    else if (currentMode == EditorMode::AnimatorEditor) animatorEditor->Undo();
+	if (!CanUndo()) return;
+	if (SceneEditor* editor = ActiveSceneEditor()) editor->Undo(scene);
+	else animatorEditor->Undo();
 }
 
 void EngineUI::Redo(Scene& scene) {
-    if (!CanRedo()) return;
-    if (currentMode == EditorMode::SceneEditor) sceneEditor->Redo(scene);
-    else if (currentMode == EditorMode::AnimatorEditor) animatorEditor->Redo();
+	if (!CanRedo()) return;
+	if (SceneEditor* editor = ActiveSceneEditor()) editor->Redo(scene);
+	else animatorEditor->Redo();
 }
 
 void EngineUI::Shortcuts(Scene& scene) {
@@ -265,7 +275,7 @@ void EngineUI::TimeControls(Scene& scene) {
 	scene.RecordTicks(true);
 
 	if (!ImGui::GetIO().WantTextInput) {
-		if (ImGui::IsKeyPressed(ImGuiKey_F3, false)) ToggleFreeCamera(scene);
+		if (ImGui::IsKeyPressed(ImGuiKey_F3, false) && !ShowsGameView()) ToggleFreeCamera(scene);
 		if (ImGui::IsKeyPressed(ImGuiKey_F5, false)) devPaused = !devPaused;
 		if (ImGui::IsKeyPressed(ImGuiKey_F4)) {
 			if (devPaused) scene.StepBackTick();
@@ -298,7 +308,6 @@ void EngineUI::SwitchMode(Scene& scene, EditorMode mode) {
     currentMode = mode;
     selectedAsset = "None";
 
-    selectedComponent = nullptr;
     animatorEditor->Close();
 
     scene.Clear();
@@ -331,7 +340,8 @@ void EngineUI::OpenAsset(Scene& scene, const std::string& asset) {
     selectedAsset = asset;
     std::string fullPath = GetPath(asset);
     switch (currentMode) {
-    case EditorMode::SceneEditor: {
+	case EditorMode::SceneEditor:
+	case EditorMode::GameView: {
         scene.LoadFromFile(fullPath);
         sceneEditor->SceneLoaded(scene);
         break;
@@ -358,22 +368,19 @@ void EngineUI::StartIn(Scene& scene, EditorMode mode, const std::string& asset) 
 }
 
 void EngineUI::LoadAgentAsset(Scene& scene, const std::string& path) {
-    //Every Agent/Component pointer into the old agent dies here
     scene.ClearAgents();
-    if (selectedComponent) selectedComponent = nullptr;
-    agentSelected = true;
-
     if (auto agent = Agent::LoadFromFile(path, instance, &scene)) {
         scene.AddAgent(std::move(agent));
     }
-    MarkAgentSaved(scene);
+	agentEditor->SceneLoaded(scene);
     //On failure RenderAgentEditor falls back to a blank PlayerAgent
 }
 
 std::string EngineUI::GetPath(std::string fileName) {
     std::string fullPath = "";
     switch (currentMode) {
-    case EditorMode::SceneEditor:
+	case EditorMode::SceneEditor:
+	case EditorMode::GameView:
         return std::string(SCENE_PATH) + fileName + SCENE_EXT;
     case EditorMode::AgentEditor:
         return std::string(AGENT_PATH) + fileName + AGENT_EXT;
@@ -394,7 +401,6 @@ bool EngineUI::HasOpenAsset() const {
 	switch (currentMode) {
 	case EditorMode::AnimatorEditor: return animatorEditor->HasSet();
 	case EditorMode::UIBuilder: return editingCanvas != nullptr;
-	case EditorMode::GameView: return false;
 	default: return !selectedAsset.empty() && selectedAsset != "None";
 	}
 }
@@ -402,20 +408,12 @@ bool EngineUI::HasOpenAsset() const {
 bool EngineUI::HasUnsavedChanges() {
 	if (!HasOpenAsset()) return false;
 	switch (currentMode) {
-	case EditorMode::SceneEditor: return sceneEditor->IsDirty();
+	case EditorMode::SceneEditor:
+	case EditorMode::GameView: return sceneEditor->IsDirty();
+	case EditorMode::AgentEditor: return agentEditor->IsDirty();
 	case EditorMode::AnimatorEditor: return animatorEditor->IsDirty();
-	case EditorMode::AgentEditor: {
-		std::vector<DelusiveParser::DataBlock> now;
-		gameManager.GetActiveScene().CollectBlocks(now);
-		return now != agentSaved;
-	}
 	default: return false;
 	}
-}
-
-void EngineUI::MarkAgentSaved(Scene& scene) {
-	agentSaved.clear();
-	scene.CollectBlocks(agentSaved);
 }
 
 bool EngineUI::SaveCurrent(Scene& scene) {
@@ -424,7 +422,8 @@ bool EngineUI::SaveCurrent(Scene& scene) {
 	bool saved = false;
 	const std::string savePath = GetPath(selectedAsset);
 	switch (currentMode) {
-	case EditorMode::SceneEditor: {
+	case EditorMode::SceneEditor:
+	case EditorMode::GameView: {
 		bool reloaded = false;
 		saved = scene.SaveToFile(savePath, &reloaded);
 		if (saved) {
@@ -440,7 +439,7 @@ bool EngineUI::SaveCurrent(Scene& scene) {
 		saved = scene.GetAgents().front()->SaveToFile(savePath, &remapped);
 		//Saved as a copy - reload so the live agent carries the copy's fresh ids
 		if (saved && remapped) LoadAgentAsset(scene, savePath);
-		else if (saved) MarkAgentSaved(scene);
+		else if (saved) agentEditor->SceneSaved(scene);
 		break;
 	}
 	case EditorMode::AnimatorEditor:
@@ -454,7 +453,7 @@ bool EngineUI::SaveCurrent(Scene& scene) {
 		break;
 	}
 	loadedAssets = LoadSceneList();
-	if (!saved) SetStatus("Save failed - see the console", true);
+	if (!saved) SetStatus("Save failed - see the Log", true);
 	else if (currentMode == EditorMode::UIBuilder) SetStatus("Saved all canvases");
 	else SetStatus("Saved " + selectedAsset);
 	return saved;
@@ -508,7 +507,7 @@ void EngineUI::RenameAsset(const std::string& from, const std::string& to) {
 	std::filesystem::rename(fromPath, toPath, ec);
 	if (ec) {
 		std::cerr << "[EngineUI] Rename failed: " << fromPath << " -> " << toPath << ": " << ec.message() << std::endl;
-		SetStatus("Rename failed - see the console", true);
+		SetStatus("Rename failed - see the Log", true);
 		return;
 	}
 
@@ -544,7 +543,7 @@ void EngineUI::DuplicateAsset(const std::string& from, const std::string& to) {
 
 	//Writing ids another file owns gives them fresh ones, so the copy stands on its own
 	if (!library.WriteFile(GetPath(to), std::move(blocks))) {
-		SetStatus("Duplicate failed - see the console", true);
+		SetStatus("Duplicate failed - see the Log", true);
 		return;
 	}
 	loadedAssets = LoadSceneList();
@@ -643,7 +642,11 @@ void EngineUI::RenderStatusBar(Scene& scene) {
 				ImGui::Separator();
 			}
 
-			if (currentMode == EditorMode::SceneEditor) sceneEditor->DrawStatusItems(scene);
+			if (SceneEditor* editor = ActiveSceneEditor()) editor->DrawStatusItems(scene);
+			else if (currentMode == EditorMode::GameView) {
+				if (CameraAgent* cam = scene.GetMainCamera()) ImGui::Text("Viewing through %s", cam->GetName().c_str());
+				else ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "No camera in this scene - showing the editor view. Add a CameraAgent in Scene mode");
+			}
 
 			//Frame timer, right aligned
 			char timing[160];
@@ -691,7 +694,8 @@ void EngineUI::ShortcutsPopup() {
 
 const char* EngineUI::AssetFolder() const {
 	switch (currentMode) {
-	case EditorMode::SceneEditor: return SCENE_PATH;
+	case EditorMode::SceneEditor:
+	case EditorMode::GameView: return SCENE_PATH;
 	case EditorMode::AgentEditor: return AGENT_PATH;
 	case EditorMode::AnimatorEditor: return ANIM_PATH;
 	default: return "";
@@ -711,12 +715,12 @@ std::string EngineUI::EmptyAssetsHint() const {
 
 void EngineUI::EmptyStateHint() {
 	if (HasOpenAsset() || gameManager.IsPlaying()) return;
-	if (currentMode != EditorMode::SceneEditor && currentMode != EditorMode::AgentEditor) return;
+	if (!ShowsScene() && currentMode != EditorMode::AgentEditor) return;
 
-	const char* title = currentMode == EditorMode::SceneEditor ? "No scene open" : "No agent open";
-	const char* hint = currentMode == EditorMode::SceneEditor
-		? "Pick one from the list at the top, or click New"
-		: "Pick one from the list at the top, or click New - the agent shown here can't be saved";
+	const char* title = ShowsScene() ? "No scene open" : "No agent open";
+	const char* hint = "Pick one from the list at the top, or click New";
+	if (currentMode == EditorMode::GameView) hint = "Pick a scene from the list at the top";
+	else if (currentMode == EditorMode::AgentEditor) hint = "Pick one from the list at the top, or click New - the agent shown here can't be saved";
 	const std::string missing = loadedAssets.empty() ? EmptyAssetsHint() : "";
 
 	//Drawn behind the panels, in the middle of the view
@@ -744,7 +748,11 @@ void EngineUI::RenderTopBar(Scene& scene) {
             const ImVec2 size(ImGui::CalcTextSize(tab.label).x, 0.0f);
             if (ImGui::Selectable(tab.label, currentMode == tab.mode, ImGuiSelectableFlags_None, size) && currentMode != tab.mode) {
                 const EditorMode mode = tab.mode;
-                if (mode == EditorMode::GameView) currentMode = mode;
+				//Scene and Game View share the open scene, and play carries on between them
+				if (ShowsScene() && (mode == EditorMode::SceneEditor || mode == EditorMode::GameView)) {
+					sceneEditor->ClearSelection(gameManager.GetActiveScene());
+					currentMode = mode;
+				}
                 else Guarded([this, mode](Scene& editing) { SwitchMode(editing, mode); });
             }
             ImGui::SetItemTooltip("%s", tab.tip);
@@ -810,7 +818,7 @@ void EngineUI::RenderTopBar(Scene& scene) {
         ImGui::EndDisabled();
 
         ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 3.0f);
-        if (currentMode == EditorMode::SceneEditor || currentMode == EditorMode::GameView) {
+		if (ShowsScene()) {
             ImGui::PushStyleColor(ImGuiCol_Button, playing ? ImVec4(0.65f, 0.2f, 0.2f, 1.0f) : ImVec4(0.2f, 0.5f, 0.25f, 1.0f));
             if (ImGui::Button(playing ? "Stop" : "Play")) {
                 if (playing) StopPlaying(scene);
@@ -822,7 +830,7 @@ void EngineUI::RenderTopBar(Scene& scene) {
             }
             ImGui::PopStyleColor();
 
-            if (playing && gameManager.GetActiveScene().HasCamera()) {
+			if (playing && !ShowsGameView() && gameManager.GetActiveScene().HasCamera()) {
                 ImGui::SameLine();
                 if (ImGui::Button(freeCamera ? "Free Cam" : "Game Cam")) ToggleFreeCamera(gameManager.GetActiveScene());
                 ImGui::SetItemTooltip("F3 - view through the scene's camera, or pan and zoom freely");
@@ -832,9 +840,11 @@ void EngineUI::RenderTopBar(Scene& scene) {
             if (ImGui::Button(showUIBuilderPanel ? "Hide Panel" : "Show Panel")) showUIBuilderPanel = !showUIBuilderPanel;
         }
 
-        //Shortcut sheet at the far right
+        //Log and shortcut sheet at the far right
         const float helpWidth = ImGui::CalcTextSize("?").x + ImGui::GetStyle().FramePadding.x * 2.0f;
-        ImGui::SameLine(ImGui::GetWindowWidth() - helpWidth - ImGui::GetStyle().WindowPadding.x);
+		const float helpX = ImGui::GetWindowWidth() - helpWidth - ImGui::GetStyle().WindowPadding.x;
+		LogButton(helpX - ImGui::GetStyle().ItemSpacing.x);
+		ImGui::SameLine(helpX);
         if (ImGui::Button("?")) ImGui::OpenPopup("Shortcuts");
         ImGui::SetItemTooltip("Keyboard and mouse shortcuts");
         ShortcutsPopup();
@@ -941,7 +951,7 @@ void EngineUI::RenderTopBar(Scene& scene) {
                     agent->SetName(selectedAsset);
                     agent->SaveToFile(GetPath(selectedAsset));
                     scene.AddAgent(std::move(agent));
-                    MarkAgentSaved(scene);
+					agentEditor->SceneLoaded(scene);
                 }
                 else if (currentMode == EditorMode::AnimatorEditor) {
                     animatorEditor->Create(GetPath(selectedAsset), selectedAsset);
@@ -972,192 +982,30 @@ void EngineUI::RenderSceneEditor(Scene& scene) {
 }
 
 void EngineUI::RenderAgentEditor(Scene& scene) {
-    //Mouse stuff
-    if (!ImGui::GetIO().WantCaptureMouse) {
-        float mouseX, mouseY;
-        SDL_GetMouseState(&mouseX, &mouseY);
-        glm::vec2 worldMouse = ScreenToWorld2D((int)mouseX, (int)mouseY, instance.renderer.GetProjection());
-        bool mouseDown = SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK;
+	//A blank agent until one is opened or created - it has no file to save to
+	if (scene.GetAgents().empty()) {
+		auto agent = std::make_unique<PlayerAgent>(instance);
+		agent->SetID(UUID::GenerateRandom());
+		scene.AddAgent(std::move(agent));
+		agentEditor->SceneLoaded(scene);
+	}
+	agentEditor->Render(scene, gameManager.IsPlaying());
+}
 
-        //The agent is created further down on the first frame after switching modes
-        if (!scene.GetAgents().empty()) {
-            Agent& agent = *scene.GetAgents().front();
+void EngineUI::LogButton(float right) {
+	if (!log) return;
+	const int errors = log->UnseenErrors();
+	char label[32];
+	if (errors > 0) std::snprintf(label, sizeof(label), "Log (%d error%s)###Log", errors, errors == 1 ? "" : "s");
+	else std::snprintf(label, sizeof(label), "Log###Log");
+	ImGui::SameLine(right - ImGui::CalcTextSize(label, nullptr, true).x - ImGui::GetStyle().FramePadding.x * 2.0f);
 
-            //Collider handles win over dragging whatever sits underneath them
-            isDraggingCollider = false;
-            for (auto& comp : agent.GetComponents()) {
-                if (auto* collider = dynamic_cast<ColliderComponent*>(comp.get())) {
-                    collider->HandleMouse(worldMouse, mouseDown);
-                    isDraggingCollider |= collider->IsDraggingHandle();
-                }
-            }
-            for (auto& comp : agent.GetComponents()) {
-                if (isDraggingCollider) break;
-                if (!dynamic_cast<ColliderComponent*>(comp.get())) comp->HandleMouse(worldMouse, mouseDown);
-            }
-        }
-    }
-
-    float topBarHeight = ImGui::GetFrameHeight();
-    /*
-    * OLD BEFORE REDOCKABLES
-    ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.7f, topBarHeight), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(ImGui::GetIO().DisplaySize.x * 0.3f, ImGui::GetIO().DisplaySize.y - topBarHeight), ImGuiCond_Always);
-    ImGui::Begin("Agent Editor Panel", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
-    */
-
-    ImGui::Begin(AgentPanelWindow);
-
-    auto& agents = scene.GetAgents();
-    if (agents.empty()) {
-        scene.AddAgent(std::make_unique<PlayerAgent>(instance));
-    }
-
-    Agent& agent = *scene.GetAgents().front();
-
-    if (ImGui::BeginChild("Component List", ImVec2(ImGui::GetContentRegionAvail().x * 0.5f, 0), true)) {
-        if (ImGui::Selectable(agent.GetName().c_str(), agentSelected)) {
-            if(selectedComponent) selectedComponent->SetEditorMode(false);
-            selectedComponent = nullptr;
-            agentSelected = true;
-        } 
-
-        if (ImGui::BeginPopupContextItem("AgentContext")) { 
-            if (ImGui::BeginMenu("Add")) { 
-                if (ImGui::MenuItem("Sprite")) {
-                    selectedComponent = agent.AddComponent<SpriteComponent>();
-                    agentSelected = false;
-                }
-                if (ImGui::BeginMenu("Collider")) {
-                    if (ImGui::MenuItem("Solid")) {
-                        selectedComponent = agent.AddComponent<SolidCollider>();
-                        agentSelected = false;
-                    }
-                    if (ImGui::MenuItem("Hitbox")) {
-                        selectedComponent = agent.AddComponent<HitboxCollider>();
-                        agentSelected = false;
-                    }
-                    if (ImGui::MenuItem("Hurtbox")) {
-                        selectedComponent = agent.AddComponent<HurtboxCollider>();
-                        agentSelected = false;
-                    }
-                    if (ImGui::MenuItem("Trigger")) {
-                        selectedComponent = agent.AddComponent<TriggerCollider>();
-                        agentSelected = false;
-                    }
-                    ImGui::EndMenu();
-                }
-
-                if (ImGui::MenuItem("Animator")) {
-                    selectedComponent = agent.AddComponent<AnimatorComponent>();
-                    agentSelected = false;
-                }
-                if (ImGui::MenuItem("Stats")) {
-                    selectedComponent = agent.AddComponent<StatsComponent>();
-                    agentSelected = false;
-                }
-                ImGui::EndMenu();
-            }
-            ImGui::EndPopup();
-        }
-
-        int i = 0;
-        ImGui::Indent();
-        for (const auto& comp : agent.GetComponents()) {
-            ImGui::PushID(i);
-            bool isSelected = (selectedComponent == comp.get());
-            if (ImGui::Selectable(comp->GetName().c_str(), isSelected)) {
-				if (selectedComponent) selectedComponent->SetEditorMode(false);
-                selectedComponent = comp.get();
-				selectedComponent->SetEditorMode(true);
-                agentSelected = false;
-            }
-
-            if (ImGui::BeginPopupContextItem("ComponentContext")) {
-                if (ImGui::MenuItem("Remove")) {
-                    agent.RemoveComponentByPointer(comp.get());
-                    if (selectedComponent == comp.get()) {
-                        selectedComponent = nullptr;
-                        agentSelected = true;
-                    }
-                    ImGui::EndPopup();
-                    ImGui::PopID();
-                    break;
-                }
-                ImGui::EndPopup();
-            }
-            ImGui::PopID();
-            ++i;
-        }
-    }
-    ImGui::EndChild();
-
-    ImGui::SameLine();
-
-    if (ImGui::BeginChild("Component Inspector", ImVec2(0, 0), true)) {
-        ImGui::Text("Inspector");
-        ImGui::Separator();
-        ImGui::Separator();
-
-        if (agentSelected) {
-            char nameBuffer[64];
-            std::snprintf(nameBuffer, sizeof(nameBuffer), "%s", agent.GetName().c_str());
-            ImGui::Text("Name");
-            ImGui::SameLine();
-            if (ImGui::InputText("##nameInput", nameBuffer, sizeof(nameBuffer))) {
-                if (strlen(nameBuffer) > 0) {
-                    agent.SetName(std::string(nameBuffer));
-                }
-                else {
-                    // Restore or ignore empty name
-                    std::snprintf(nameBuffer, sizeof(nameBuffer), "%s", agent.GetName().c_str());
-                }
-            }
-
-            ImGui::Text("Description");
-            ImGui::InputTextMultiline("##descInput", descBuffer, sizeof(descBuffer), ImVec2(-1, 60));
-
-
-            ImGui::Text("\nTransform");
-            ImGui::Separator();
-            ImGui::Text("Position: ");
-            ImGui::SameLine();
-            glm::vec2 pos = agent.GetTransform().position;
-            if (ImGui::DragFloat2("##position", glm::value_ptr(pos), 1.0f)) {
-                agent.SetPosition(pos);
-            }
-
-            ImGui::Text("Rotation: ");
-            ImGui::SameLine();
-            float rot = agent.GetTransform().rotation;
-            if (ImGui::DragFloat("##rotation", &rot, 0.1f)) {
-                agent.SetRotation(rot);
-            }
-
-            ImGui::Text("Scale:    ");
-            ImGui::SameLine();
-            glm::vec2 scale = agent.GetTransform().scale;
-            if (ImGui::DragFloat2("##scale", glm::value_ptr(scale), 0.1f)) {
-                agent.SetScale(scale);
-            }
-        }
-        else if (selectedComponent) {
-            //ImGui::Text("%s", selectedComponent->GetName());
-            selectedComponent->DrawImGui();
-        }
-        else {
-            ImGui::Text("No component selected.");
-        }
-    }
-    ImGui::EndChild();
-
-    ImGui::End();
+	if (errors > 0) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.6f, 0.2f, 0.2f, 1.0f));
+	if (ImGui::Button(label)) showLog = !showLog;
+	if (errors > 0) ImGui::PopStyleColor();
+	ImGui::SetItemTooltip("Messages and errors from the engine");
 }
 
 void EngineUI::RenderAnimatorEditor(Scene&) {
     animatorEditor->Render();
-}
-
-void EngineUI::RenderGameView(Scene& scene) {
-    //TODO
 }

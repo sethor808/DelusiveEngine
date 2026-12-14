@@ -35,6 +35,7 @@ public:
     void Update(float) override;
     void SetLocalTransform(const glm::vec2&, const glm::vec2&, float) override;
     void HandleMouse(const glm::vec2&, bool) override;
+	bool IsDraggingHandle() const override { return interaction.currentAction == EditorAction::Drag; }
 
     const char* GetType() const override {
         return "SpriteComponent";

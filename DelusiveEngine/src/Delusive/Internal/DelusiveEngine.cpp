@@ -8,6 +8,7 @@
 #include <Delusive/Runtime/Core/GameManager.h>
 #include <Delusive/Runtime/Core/DelusiveInput.h>
 #include <Delusive/Runtime/Editor/EngineUI.h>
+#include <Delusive/Runtime/Editor/EditorLog.h>
 #include <Delusive/Runtime/Agents/DelusiveAgents.h>
 #include <imgui/imgui.h>
 #include <imgui/backend/imgui_impl_sdl3.h>
@@ -124,6 +125,7 @@ namespace {
         if (name == "agent")    { mode = EditorMode::AgentEditor; return true; }
         if (name == "animator") { mode = EditorMode::AnimatorEditor; return true; }
         if (name == "ui")       { mode = EditorMode::UIBuilder; return true; }
+		if (name == "game")     { mode = EditorMode::GameView; return true; }
         return false;
     }
 }
@@ -204,6 +206,10 @@ namespace DelusiveEngine {
 
         CreateAssetFolders();
 
+		//The editor's Log panel shows what is printed from here on
+		std::unique_ptr<EditorLog> log;
+		if (context.editorMode) log = std::make_unique<EditorLog>();
+
         DelusiveRenderer renderer;
         renderer.Init();
         DelusiveAudio audio;
@@ -254,6 +260,7 @@ namespace DelusiveEngine {
 
         EngineUI ui(game);
         ui.LinkEditorCamera(editorCamPtr);
+		ui.LinkLog(log.get());
 
         EditorMode startMode;
         if (context.editorMode && ParseEditorMode(dev.editorMode, startMode)) {
@@ -307,9 +314,10 @@ namespace DelusiveEngine {
             CameraAgent* sceneCam = game.GetActiveScene().GetMainCamera();
             if (sceneCam) sceneCam->SetViewport(windowWidth, windowHeight);
 
-            //Play shows the scene camera unless the editor switched to its free view
             CameraAgent* cam = nullptr;
-            if (game.IsPlaying() && !(context.editorMode && ui.IsFreeCamera())) cam = sceneCam;
+			//Game View always shows the scene camera, and play does unless the editor switched to its free view
+			const bool gameView = context.editorMode && ui.ShowsGameView();
+			if (gameView || (game.IsPlaying() && !(context.editorMode && ui.IsFreeCamera()))) cam = sceneCam;
             //A scene with no camera still needs a view
             if (!cam) cam = editorCamPtr;
 
