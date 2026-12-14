@@ -33,7 +33,7 @@ void GameManager::Init() {
 }
 
 void GameManager::Play() {
-    //The editor views play through its own camera, so a scene without one still plays
+    //A scene without a camera still plays, through the editor's view
     editorScene.CloneInto(playScene);
     activeScene = &playScene;
     isPlaying = true;

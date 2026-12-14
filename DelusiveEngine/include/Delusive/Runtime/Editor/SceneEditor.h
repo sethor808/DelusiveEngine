@@ -112,7 +112,7 @@ private:
     void SyncEditorMode(Scene&);
 
     void ViewMouse(Scene&);
-    void DrawSelectionOutline(Scene&);
+    void DrawSelectionOutline(Scene&, bool);
     void HierarchyPanel(Scene&, bool playing);
     void InspectorPanel(Scene&, bool playing);
     void AddMenu(Scene&);

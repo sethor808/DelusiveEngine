@@ -21,7 +21,7 @@ public:
 	void Clear();
 	void Shutdown();
 
-	void SetViewProjection(glm::mat4& view, glm::mat4& projection) { this->view = view; this->projection = projection; }
+	void SetViewProjection(const glm::mat4& view, const glm::mat4& projection) { this->view = view; this->projection = projection; }
 
 	void GenerateProjection();
 	void OnResize(int width, int height);

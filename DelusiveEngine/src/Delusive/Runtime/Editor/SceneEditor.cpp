@@ -54,6 +54,10 @@ namespace {
         return ImVec2((ndc.x + 1.0f) * 0.5f * display.x, (1.0f - ndc.y) * 0.5f * display.y);
     }
 
+    void WorldRect(ImDrawList* draw, const glm::vec2& min, const glm::vec2& max, const glm::mat4& projection, ImU32 color, float thickness) {
+        draw->AddRect(WorldToScreen({ min.x, max.y }, projection), WorldToScreen({ max.x, min.y }, projection), color, 0.0f, 0, thickness);
+    }
+
     glm::vec2 MouseWorld(DelusiveInstance& instance) {
         const ImVec2 mouse = ImGui::GetIO().MousePos;
         return ScreenToWorld2D((int)mouse.x, (int)mouse.y, instance.renderer.GetProjection());
@@ -251,7 +255,7 @@ void SceneEditor::Render(Scene& scene, bool playing) {
         ViewMouse(scene);
         Shortcuts(scene);
     }
-    DrawSelectionOutline(scene);
+    DrawSelectionOutline(scene, playing);
 
     HierarchyPanel(scene, playing);
     InspectorPanel(scene, playing);
@@ -335,16 +339,25 @@ void SceneEditor::ViewMouse(Scene& scene) {
     }
 }
 
-void SceneEditor::DrawSelectionOutline(Scene& scene) {
+void SceneEditor::DrawSelectionOutline(Scene& scene, bool playing) {
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
     const glm::mat4& projection = instance.renderer.GetProjection();
     auto Outline = [&](Agent& agent, ImU32 color, float thickness) {
         glm::vec2 min, max;
-        if (!AgentBounds(agent, min, max)) return;
-        const ImVec2 a = WorldToScreen({ min.x, max.y }, projection);
-        const ImVec2 b = WorldToScreen({ max.x, min.y }, projection);
-        draw->AddRect(a, b, color, 0.0f, 0, thickness);
+        if (AgentBounds(agent, min, max)) WorldRect(draw, min, max, projection, color, thickness);
     };
+
+    //Camera bounds always show while editing; the selected camera also shows what it frames
+    if (!playing) {
+        if (CameraAgent* cam = scene.GetMainCamera()) {
+            const bool selected = cam == SelectedAgent(scene);
+            if (cam->HasBounds()) WorldRect(draw, cam->GetBoundsMin(), cam->GetBoundsMax(), projection, IM_COL32(255, 160, 60, selected ? 255 : 110), selected ? 2.0f : 1.0f);
+            if (selected) {
+                const glm::vec2 half = cam->GetHalfExtents();
+                WorldRect(draw, cam->GetCentre() - half, cam->GetCentre() + half, projection, IM_COL32(255, 255, 255, 160), 1.0f);
+            }
+        }
+    }
 
     //What a click would pick, while the cursor is over the view
     const ImGuiIO& io = ImGui::GetIO();

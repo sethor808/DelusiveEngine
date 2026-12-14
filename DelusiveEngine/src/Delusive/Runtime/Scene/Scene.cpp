@@ -233,18 +233,8 @@ T* Scene::GetSystem() {
 template UIManager* Scene::GetSystem<UIManager>();
 
 void Scene::Update(float deltaTime) {
-	if (!camera) {
-		for (auto& agent : agents) {
-			// Use dynamic_cast to check if agent is a CameraAgent
-			if (auto camAgent = dynamic_cast<CameraAgent*>(agent.get())) {
-				camera = camAgent;
-				break;  // found the first CameraAgent, stop looping
-			}
-		}
-		if (!camera) return;
-	}
-
-	if (camera) camera->Update(deltaTime);
+	//A scene without a camera still plays; the editor shows it through its own view
+	if (!camera) camera = GetMainCamera();
 
 	for (auto& sys : systems) {
 		sys->Update(deltaTime);
@@ -272,6 +262,8 @@ void Scene::Update(float deltaTime) {
 	}
 
 	physics.Step(agents);
+	//The view follows where things ended up this tick
+	if (camera) camera->UpdateView(deltaTime);
 	//Only a freeze from this tick's hits can stop the world here; a held clock means a dev step
 	if (!clock.IsFrozen()) FlushAgents();
 	if (recordTicks) SaveTick();

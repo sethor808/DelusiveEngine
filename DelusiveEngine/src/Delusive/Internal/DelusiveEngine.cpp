@@ -302,14 +302,19 @@ namespace DelusiveEngine {
 
             game.HandleInput(inputState);
 
+            int windowWidth, windowHeight;
+            SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+            CameraAgent* sceneCam = game.GetActiveScene().GetMainCamera();
+            if (sceneCam) sceneCam->SetViewport(windowWidth, windowHeight);
+
+            //Play shows the scene camera unless the editor switched to its free view
             CameraAgent* cam = nullptr;
-            if (!context.editorMode && game.IsPlaying())
-                cam = game.GetActiveScene().GetMainCamera();
-            //A game build with no camera in the scene still needs a view
+            if (game.IsPlaying() && !(context.editorMode && ui.IsFreeCamera())) cam = sceneCam;
+            //A scene with no camera still needs a view
             if (!cam) cam = editorCamPtr;
 
-            //While playing the wheel swaps weapons instead of zooming
-            if (cam && gameMouse) {
+            //Only the free view is dragged and zoomed by hand; while playing the wheel swaps weapons
+            if (cam == editorCamPtr && gameMouse) {
                 //Right-drag pans too, as in the animator, except in play where it is heavy attack
                 const bool panning = (mouseState & SDL_BUTTON_MMASK) || (!game.IsPlaying() && (mouseState & SDL_BUTTON_RMASK));
                 cam->HandleInput({ mouseX, mouseY }, panning, game.IsPlaying() ? 0.0f : scrollDelta);
@@ -343,9 +348,9 @@ namespace DelusiveEngine {
 
             int width, height;
             renderer.GetWindowSize(width, height);
-            glm::mat4 projection = cam->GetViewProjectionFromWindow(window);
-            glm::mat4 view = glm::inverse(cam->GetTransform().ToMatrix());
-            renderer.SetViewProjection(view, projection);
+            //The projection holds the whole view, so mouse picking through it matches what is drawn
+            glm::mat4 projection = cam->GetViewProjection(windowWidth, windowHeight);
+            renderer.SetViewProjection(glm::mat4(1.0f), projection);
             glm::vec2 worldMouse = ScreenToWorld2D(static_cast<int>(mouseX), static_cast<int>(mouseY), projection);
             //UI space: centred on the window, y up, in element units
             glm::vec2 uiMouse = glm::vec2(mouseX - width / 2.0f, height / 2.0f - mouseY) / DELUSIVE_PIXEL_SCALE;

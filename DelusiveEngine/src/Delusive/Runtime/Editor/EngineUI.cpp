@@ -50,6 +50,7 @@ namespace {
 		{ "Ctrl+Y / Ctrl+Shift+Z", "Redo" },
 		{ "Right-click an asset", "Rename, duplicate or delete it" },
 		{ "", "Play" },
+		{ "F3", "Game camera / free camera" },
 		{ "F5", "Pause / resume the world" },
 		{ "F4 / F6", "Step one tick back / forward (pauses first, hold to repeat)" },
 		{ "F7 / F8", "Slower / faster (1, 1/2, 1/4, 1/8)" },
@@ -264,6 +265,7 @@ void EngineUI::TimeControls(Scene& scene) {
 	scene.RecordTicks(true);
 
 	if (!ImGui::GetIO().WantTextInput) {
+		if (ImGui::IsKeyPressed(ImGuiKey_F3, false)) ToggleFreeCamera(scene);
 		if (ImGui::IsKeyPressed(ImGuiKey_F5, false)) devPaused = !devPaused;
 		if (ImGui::IsKeyPressed(ImGuiKey_F4)) {
 			if (devPaused) scene.StepBackTick();
@@ -281,6 +283,15 @@ void EngineUI::TimeControls(Scene& scene) {
 	WorldClock& clock = scene.GetClock();
 	clock.SetHold("DevPause", devPaused);
 	clock.SetTimeScale("DevSpeed", DevSpeeds[devSpeed]);
+}
+
+void EngineUI::ToggleFreeCamera(Scene& scene) {
+	freeCamera = !freeCamera;
+	//The free view starts where the game camera is, so the switch doesn't jump
+	CameraAgent* sceneCam = scene.GetMainCamera();
+	if (!freeCamera || !sceneCam || !editorCamera) return;
+	editorCamera->SetPan(sceneCam->GetCentre());
+	editorCamera->SetZoom(sceneCam->GetZoom());
 }
 
 void EngineUI::SwitchMode(Scene& scene, EditorMode mode) {
@@ -810,6 +821,12 @@ void EngineUI::RenderTopBar(Scene& scene) {
                 }
             }
             ImGui::PopStyleColor();
+
+            if (playing && gameManager.GetActiveScene().HasCamera()) {
+                ImGui::SameLine();
+                if (ImGui::Button(freeCamera ? "Free Cam" : "Game Cam")) ToggleFreeCamera(gameManager.GetActiveScene());
+                ImGui::SetItemTooltip("F3 - view through the scene's camera, or pan and zoom freely");
+            }
         }
         else if (currentMode == EditorMode::UIBuilder) {
             if (ImGui::Button(showUIBuilderPanel ? "Hide Panel" : "Show Panel")) showUIBuilderPanel = !showUIBuilderPanel;

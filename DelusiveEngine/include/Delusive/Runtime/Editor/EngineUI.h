@@ -59,6 +59,8 @@ public:
 	//Main window close - true when nothing is unsaved, otherwise asks first and approves later
 	bool RequestClose();
 	bool CloseApproved() const { return closeApproved; }
+	//Play views through the editor camera instead of the scene's
+	bool IsFreeCamera() const { return freeCamera; }
 	//Smoothed so the numbers stay readable at a high frame rate
 	void SetFrameStats(const FrameStats&);
 private:
@@ -103,6 +105,7 @@ private:
 	//Index into the dev speed table; kept between plays, pause is not
 	int devSpeed = 0;
 	bool devPaused = false;
+	bool freeCamera = false;
 
 	//Last action's result, shown in the status bar for a few seconds
 	std::string statusMessage;
@@ -142,6 +145,7 @@ private:
 	void Shortcuts(Scene&);
 	//Dev speed, pause and frame step for play mode
 	void TimeControls(Scene&);
+	void ToggleFreeCamera(Scene&);
 	bool HasOpenAsset() const;
 	bool HasUnsavedChanges();
 	void MarkAgentSaved(Scene&);
