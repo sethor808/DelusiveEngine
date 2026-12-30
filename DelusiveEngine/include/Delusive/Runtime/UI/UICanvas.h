@@ -76,6 +76,7 @@ public:
 	void SetCapturesInput(bool _capturesInput) { capturesInput = _capturesInput; }
 	void SetActive(bool);
 private:
+
 	UIManager* uiManager = nullptr;
     DelusiveInstance& instance;
 	std::unique_ptr<PropertyRegistry> registry;
@@ -85,4 +86,6 @@ private:
 	bool capturesInput = false;
 
 	std::vector<std::unique_ptr<UIElement>> elements;
+
+	void Layout();
 };

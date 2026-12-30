@@ -263,11 +263,47 @@ const glm::mat4& DelusiveRenderer::GetProjection() const{
 	return projection;
 }
 
-glm::mat4 DelusiveRenderer::GetUIProjection() {
-	float halfWidth = width / 2.0f;
-	float halfHeight = height / 2.0f;
-	return glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1.0f, 1.0f);
+#pragma region UI space
+
+//Units per reference pixel stay fixed; a bigger or smaller screen scales all of them
+static float UnitPixelsFor(const glm::vec2& screen) {
+	return DELUSIVE_PIXEL_SCALE * std::min(screen.x / UI_REFERENCE_WIDTH, screen.y / UI_REFERENCE_HEIGHT);
 }
+
+glm::vec2 DelusiveRenderer::GetUIScreenSize() const {
+	if (uiPreviewSize.x > 0 && uiPreviewSize.y > 0) return glm::vec2(uiPreviewSize);
+	//A minimised window reports zero
+	return glm::max(glm::vec2(width, height), glm::vec2(1.0f));
+}
+
+glm::vec2 DelusiveRenderer::GetUIHalfExtents() const {
+	const glm::vec2 screen = GetUIScreenSize();
+	return screen / (2.0f * UnitPixelsFor(screen));
+}
+
+glm::vec2 DelusiveRenderer::GetUIMargin() const {
+	const glm::vec2 referenceHalf = glm::vec2(UI_REFERENCE_WIDTH, UI_REFERENCE_HEIGHT) / (2.0f * DELUSIVE_PIXEL_SCALE);
+	return glm::max(GetUIHalfExtents() - referenceHalf, glm::vec2(0.0f));
+}
+
+float DelusiveRenderer::GetUIUnitPixels() const {
+	const glm::vec2 screen = GetUIScreenSize();
+	//A preview screen is shrunk or grown to fit inside the window
+	const glm::vec2 window = glm::max(glm::vec2(width, height), glm::vec2(1.0f));
+	const float fit = std::min(window.x / screen.x, window.y / screen.y);
+	return UnitPixelsFor(screen) * fit;
+}
+
+glm::mat4 DelusiveRenderer::GetUIProjection() const {
+	const glm::vec2 half = glm::vec2(width, height) / (2.0f * GetUIUnitPixels());
+	return glm::ortho(-half.x, half.x, -half.y, half.y, -1.0f, 1.0f);
+}
+
+glm::vec2 DelusiveRenderer::ScreenToUI(const glm::vec2& pixel) const {
+	return glm::vec2(pixel.x - width / 2.0f, height / 2.0f - pixel.y) / GetUIUnitPixels();
+}
+
+#pragma endregion
 
 void DelusiveRenderer::BeginUIRenderPass() {
 	glDisable(GL_DEPTH_TEST);

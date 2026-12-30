@@ -142,8 +142,17 @@ ScriptManager& UICanvas::GetScriptManager() const {
     throw std::runtime_error("UICanvas::GetScriptManager() - UIManager is null");
 }
 
+//Anchors follow the screen, so they are placed again before anything reads positions
+void UICanvas::Layout() {
+	const glm::vec2 margin = instance.renderer.GetUIMargin();
+	for (auto& element : elements) {
+		element->Layout(margin, glm::vec2(0.0f));
+	}
+}
+
 void UICanvas::Update(float deltaTime) {
 	if (!active) return;
+	Layout();
 	for (auto& element : elements) {
 		element->Update(deltaTime);
 	}
@@ -151,6 +160,7 @@ void UICanvas::Update(float deltaTime) {
 
 void UICanvas::Draw(const glm::mat4& projection) {
 	//if (!active) return;
+	Layout();
 	for (auto& element : elements) {
 		element->Draw(projection);
 	}
@@ -158,6 +168,7 @@ void UICanvas::Draw(const glm::mat4& projection) {
 
 void UICanvas::HandleMouse(const glm::vec2& pos, bool down) {
 	if (!active) return;
+	Layout();
 	for (auto& element : elements) {
 		element->HandleMouse(pos, down);
 	}
@@ -219,7 +230,7 @@ void UICanvas::DrawImGui() {
             "##element",
             ImGuiTreeNodeFlags_DefaultOpen,
             "[%s] %s",
-            element->GetType().c_str(),
+            element->GetType(),
             element->GetName().c_str()
         );
 

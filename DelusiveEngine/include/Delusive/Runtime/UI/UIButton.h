@@ -22,7 +22,7 @@ public:
 	void Click() override;
 	void SetFocused(bool _focused) override { focused = _focused; }
 
-	const std::string GetType() const override;
+	const char* GetType() const override { return "UIButton"; }
 	void Deserialize(DelusiveParser::DataBlock& in) override;
 private:
 	std::string label = "";

@@ -30,7 +30,7 @@ public:
 	void SetFontSize(float s) { fontData.fontSize = s; }
 	float GetFontSize() const { return fontData.fontSize; }
 
-	const std::string GetType() const override;
+	const char* GetType() const override { return "UILabel"; }
 	void Deserialize(DelusiveParser::DataBlock& in) override;
 protected:
 private:

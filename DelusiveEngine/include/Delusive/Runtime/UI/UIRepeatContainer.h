@@ -8,7 +8,7 @@ public:
 	UIRepeatContainer(DelusiveInstance&);
 	UIRepeatContainer() = delete;
 
-	const std::string GetType() const override { return "UIRepeatContainer"; }
+	const char* GetType() const override { return "UIRepeatContainer"; }
 
 	void RegisterProperties() override;
 	void Update(float) override;

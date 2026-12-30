@@ -14,6 +14,7 @@
 
 class PropertyRegistry;
 class UICanvas;
+struct DelusiveFont;
 
 class UIElement {
 public:
@@ -29,7 +30,7 @@ public:
 	virtual void RegisterProperties();
 	//Save then load in memory, see DelusiveClone
 	std::unique_ptr<UIElement> Clone() const;
-	virtual const std::string GetType() const = 0;
+	virtual const char* GetType() const = 0;
 
 	virtual ~UIElement();
 
@@ -111,10 +112,24 @@ public:
 	//Shifts this element and its whole subtree
 	virtual void Move(const glm::vec2& delta);
 
+	//Anchoring: -1 to 1 per axis, the screen edge the element sticks to when the screen is wider
+	//or taller than the reference one. Children without their own anchor follow their parent.
+	const glm::vec2& GetAnchor() const { return anchor; }
+	void SetAnchor(const glm::vec2& _anchor) { anchor = _anchor; }
+	void Layout(const glm::vec2& margin, const glm::vec2& parentOffset);
+	const glm::vec2& GetLayoutOffset() const { return layoutOffset; }
+	//Where the element shows on the current screen
+	glm::vec2 GetScreenPosition() const { return position + layoutOffset; }
+
 	virtual void DrawImGui();
 protected:
 	//Inspector sections, so a subclass can change one without redrawing the rest
 	virtual void DrawChildrenImGui();
+	void DrawAnchorImGui();
+
+	//Shared drawing: a quad centred on the screen position, and text on top of what came before
+	void SubmitQuad(unsigned int textureID, const glm::vec4& color) const;
+	void DrawText(DelusiveFont&, const std::string&, const glm::vec2& offset, const glm::vec4& color, const glm::mat4& projection) const;
 
 	UUID id;
 	UICanvas* parentCanvas = nullptr; //Shallow copy
@@ -124,5 +139,8 @@ protected:
 	bool enabled = true;
 	glm::vec2 position = { 0,0 };
 	glm::vec2 size = { 1,1 };
+	glm::vec2 anchor = { 0.0f, 0.0f };
+	//Runtime only, from the last Layout
+	glm::vec2 layoutOffset = { 0.0f, 0.0f };
 	std::vector<std::unique_ptr<UIElement>> children;
 };

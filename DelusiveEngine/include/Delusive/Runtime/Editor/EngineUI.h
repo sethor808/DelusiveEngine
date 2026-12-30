@@ -124,6 +124,8 @@ private:
 	UIElement* uiDeleteParent = nullptr;
 	//Hiding the panel uncovers the canvas behind it
 	bool showUIBuilderPanel = true;
+	//Index into the builder's screen size list; 0 is the window itself
+	int uiPreviewScreen = 0;
 
 	void DrawUIElementNode(UIElement* element, UIElement* parent);
 	//Adds a new element of type inside parent, or to the canvas when parent is null
@@ -132,6 +134,9 @@ private:
 	void DeleteUIElement();
 	void BuildUIPreview(Scene&);
 	void OpenCanvas(Scene&, UICanvas*);
+	//The builder's screen size only applies while it is shown
+	void ApplyUIPreviewScreen();
+	void DrawUIScreenFrame();
 
 	//Helper functions
 	//Each mode has its own dock space, so each keeps its own arrangement of panels

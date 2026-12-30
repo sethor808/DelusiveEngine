@@ -360,8 +360,9 @@ namespace DelusiveEngine {
             glm::mat4 projection = cam->GetViewProjection(windowWidth, windowHeight);
             renderer.SetViewProjection(glm::mat4(1.0f), projection);
             glm::vec2 worldMouse = ScreenToWorld2D(static_cast<int>(mouseX), static_cast<int>(mouseY), projection);
-            //UI space: centred on the window, y up, in element units
-            glm::vec2 uiMouse = glm::vec2(mouseX - width / 2.0f, height / 2.0f - mouseY) / DELUSIVE_PIXEL_SCALE;
+            //The mouse is in window coordinates, the renderer in pixels; they differ on HiDPI screens
+            const glm::vec2 mousePixels = glm::vec2(mouseX, mouseY) * glm::vec2(width, height) / glm::max(glm::vec2(windowWidth, windowHeight), glm::vec2(1.0f));
+            glm::vec2 uiMouse = renderer.ScreenToUI(mousePixels);
 
             //In the editor the mode being shown owns the mouse until Play
             if (!context.editorMode || game.IsPlaying())

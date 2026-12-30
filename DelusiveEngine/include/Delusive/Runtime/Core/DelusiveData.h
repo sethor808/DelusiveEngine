@@ -125,7 +125,7 @@ struct DelusiveFont {
     }
 
     // Draw uses the exact math your original UILabel used (bearing, size, advance)
-    // projection should be an orthographic matrix (screen coords).
+    // projection is the UI projection, in units
     void DrawText(const std::string& text,
         const glm::vec2& position,
         const glm::vec4& color,
@@ -146,8 +146,8 @@ struct DelusiveFont {
         glm::mat4 model(1.0f);
         shader->SetMat4("model", glm::value_ptr(model));
 
-        //Whole string in one upload and one draw from the font atlas
-        const float s = (loadedPixelHeight > 0.0f) ? (fontSize / loadedPixelHeight) : 1.0f;
+        //Whole string in one upload and one draw from the font atlas; fontSize is in reference pixels, the UI in units
+        const float s = ((loadedPixelHeight > 0.0f) ? (fontSize / loadedPixelHeight) : 1.0f) / DELUSIVE_PIXEL_SCALE;
         vertices.clear();
         font->AppendQuads(text, position, s, vertices);
 

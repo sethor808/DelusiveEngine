@@ -170,6 +170,7 @@ void EngineUI::Render(Scene& topBarScene) {
     Shortcuts(scene);
 
     EmptyStateHint();
+    ApplyUIPreviewScreen();
 
     switch (currentMode) {
     case EditorMode::SceneEditor:

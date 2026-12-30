@@ -4,6 +4,9 @@
 //Gameplay and animation advance in fixed ticks, independent of the display refresh rate
 #define DELUSIVE_TICKS_PER_SECOND 60
 #define DELUSIVE_TICK_SECONDS (1.0f / DELUSIVE_TICKS_PER_SECOND)
+//UI is laid out on this screen size and scaled to fit the real one
+#define UI_REFERENCE_WIDTH 1920.0f
+#define UI_REFERENCE_HEIGHT 1080.0f
 
 //Default asset path stuff
 #define DEFAULT_VERT "../assets/shaders/vertex.glsl"

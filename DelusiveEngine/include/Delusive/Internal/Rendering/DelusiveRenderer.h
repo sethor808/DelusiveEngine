@@ -38,7 +38,20 @@ public:
 	int GetBatchCount() const { return batchCount; }
 
 	GLuint CreateFallbackWhiteTexture();
-	glm::mat4 GetUIProjection();
+
+	//UI space: centred, y up, in units, with the reference screen scaled to fit
+	glm::mat4 GetUIProjection() const;
+	//Window pixel (top left origin) to UI units
+	glm::vec2 ScreenToUI(const glm::vec2&) const;
+	//Half the screen the UI lays out on, in units
+	glm::vec2 GetUIHalfExtents() const;
+	//How far that screen reaches past the reference screen on each side, what anchors move by
+	glm::vec2 GetUIMargin() const;
+	//Window pixels per UI unit
+	float GetUIUnitPixels() const;
+	//Lays the UI out for another screen size, fitted inside the window; zero uses the window
+	void SetUIPreviewSize(const glm::ivec2& size) { uiPreviewSize = size; }
+	const glm::ivec2& GetUIPreviewSize() const { return uiPreviewSize; }
 	void BeginUIRenderPass();
 	void EndUIRenderPass();
 
@@ -85,6 +98,7 @@ private:
 	glm::mat4 view;
 	int width = 800;
 	int height = 600;
+	glm::ivec2 uiPreviewSize = { 0, 0 };
 
 	float currentAlpha = 1.0f;
 	std::stack<float> alphaStack;
@@ -108,6 +122,7 @@ private:
 	std::unique_ptr<Shader> uiShader;
 	std::unique_ptr<Font> defaultFont;
 
+	glm::vec2 GetUIScreenSize() const;
 	void InitBatch();
 	void AddQuad(const RenderCommand&);
 	void DrawBatch(const Shader&, GLuint textureID, bool isUI);

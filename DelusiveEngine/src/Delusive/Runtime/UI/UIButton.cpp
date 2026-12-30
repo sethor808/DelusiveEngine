@@ -62,33 +62,9 @@ void UIButton::SetOnClick(std::function<void()> callback) {
 void UIButton::Draw(const glm::mat4& projection) {
 	if (!enabled) return;
 
-	// Compute world-space position/size for UI (accounting for pixel scale)
-	glm::vec2 worldPos = position * DELUSIVE_PIXEL_SCALE;
-	glm::vec2 worldSize = size * DELUSIVE_PIXEL_SCALE;
+	SubmitQuad(buttonTexture.textureID, focused ? glm::vec4(1.0f, 0.85f, 0.4f, 1.0f) : glm::vec4(1.0f));
+	DrawText(buttonFont, label, textOffset, fontColor, projection);
 
-	glm::mat4 model =
-		glm::translate(glm::mat4(1.0f), glm::vec3(worldPos, 0.0f)) *
-		glm::scale(glm::mat4(1.0f), glm::vec3(worldSize, 1.0f));
-
-	// Build render command and submit to the renderer (batched)
-	RenderCommand cmd;
-	cmd.modelMatrix = model;
-	cmd.color = focused ? glm::vec4(1.0f, 0.85f, 0.4f, 1.0f) : glm::vec4(1.0f);
-	cmd.textureID = buttonTexture.textureID ? buttonTexture.textureID : instance.renderer.CreateFallbackWhiteTexture();
-	cmd.layer = 0; // UI layer ordering -- feel free to expose as a member
-	cmd.isUI = true;
-	instance.renderer.Submit(cmd);
-
-	// Draw label text using your font system (unchanged)
-	// Note: position for text should be in same coordinate space as Draw (center-origin)
-	buttonFont.DrawText(
-		label,
-		position + textOffset,
-		fontColor,
-		projection
-	);
-
-	// Draw children (they will submit their own RenderCommands)
 	UIElement::Draw(projection);
 }
 
@@ -100,7 +76,7 @@ void UIButton::HandleMouse(const glm::vec2& mouse, bool mouseDown) {
 	if (!enabled) return;
 
 	//Quads are drawn centred on their position
-	glm::vec2 offset = glm::abs(mouse - position);
+	glm::vec2 offset = glm::abs(mouse - GetScreenPosition());
 	bool inside = offset.x <= size.x * 0.5f && offset.y <= size.y * 0.5f;
 	bool clicked = inside && !wasDown && mouseDown;
 	wasDown = mouseDown;
@@ -122,8 +98,4 @@ void UIButton::Click() {
 	if (popState) manager->PopState();
 	if (!gotoState.empty()) manager->SetState(gotoState);
 	if (!pushState.empty()) manager->PushState(pushState);
-}
-
-const std::string UIButton::GetType() const {
-	return "UIButton";
 }

@@ -3,11 +3,6 @@
 #include <Delusive/Runtime/Utils/DelusiveMacros.h>
 #include <Delusive/Runtime/Core/DelusiveRegistry.h>
 #include <imgui/imgui.h>
-#include <glm/glm.hpp>
-#include <glm/ext/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
-#include <glm/vec4.hpp>
-#include <filesystem>
 
 UIImage::UIImage(DelusiveInstance& instance)
 	: UIElement(instance)
@@ -46,26 +41,9 @@ void UIImage::SetTexturePath(const std::string& path) {
 void UIImage::Draw(const glm::mat4& projection) {
 	if (!enabled) return;
 
-	glm::vec2 worldPos = position * DELUSIVE_PIXEL_SCALE;
-	glm::vec2 worldSize = size * DELUSIVE_PIXEL_SCALE;
-
-	glm::mat4 model =
-		glm::translate(glm::mat4(1.0f), glm::vec3(worldPos, 0.0f)) *
-		glm::scale(glm::mat4(1.0f), glm::vec3(worldSize, 1.0f));
-
-	instance.renderer.Submit({
-		.modelMatrix = model,
-		.color = glm::vec4(1.0f), // could expose as property
-		.textureID = textureData.textureID,
-		.layer = 0,
-		.isUI = true
-		});
+	SubmitQuad(textureData.textureID, glm::vec4(1.0f));
 
 	for (auto& child : children) {
 		child->Draw(projection);
 	}
-}
-
-const std::string UIImage::GetType() const {
-	return "UIImage";
 }

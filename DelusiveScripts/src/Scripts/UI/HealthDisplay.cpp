@@ -63,9 +63,10 @@ void HealthDisplay::OnUpdate(float) {
 glm::vec2 HealthDisplay::FetchOrigin() const {
 	if (!anchorTopLeft) return rootElement->GetPosition();
 
-	int windowW, windowH;
-	rootElement->GetInstance().renderer.GetWindowSize(windowW, windowH);
-	const glm::vec2 corner = { (-windowW / 2.0f + leftOffset) / DELUSIVE_PIXEL_SCALE, (windowH / 2.0f - topOffset) / DELUSIVE_PIXEL_SCALE };
+	//Offsets are reference pixels, so they scale with the rest of the UI. The talismans are
+	//children of the container and move with its anchor, which the corner already accounts for.
+	const glm::vec2 half = rootElement->GetInstance().renderer.GetUIHalfExtents();
+	const glm::vec2 corner = glm::vec2(-half.x + leftOffset / DELUSIVE_PIXEL_SCALE, half.y - topOffset / DELUSIVE_PIXEL_SCALE) - rootElement->GetLayoutOffset();
 	//Talismans are drawn centred, so step in by half of one to keep the first fully on screen
 	return corner + glm::vec2(style.iconSize, -style.iconSize) * 0.5f;
 }

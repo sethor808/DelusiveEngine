@@ -118,7 +118,7 @@ void EquipScreen::Describe(std::string& text, UIRepeatContainer* container, cons
 	text += "|" + std::to_string(size.x) + "," + std::to_string(size.y);
 
 	for (size_t i = 0; i < talismans.size() && i < slots.size(); ++i) {
-		const glm::vec2& position = slots[i]->GetPosition();
+		const glm::vec2 position = slots[i]->GetScreenPosition();
 		text += ";" + std::to_string(position.x) + "," + std::to_string(position.y) + ":"
 			+ (talismans[i] ? talismans[i]->GetID().ToString() : "-");
 	}
@@ -134,7 +134,8 @@ void EquipScreen::BuildSlots(UIRepeatContainer* container, const std::vector<Tal
 		Talisman* talisman = talismans[i];
 
 		slot->SetSize(size);
-		if (talisman) BuildTalismanVisual(rootElement, talisman, slot->GetPosition(), style);
+		//The slots may be anchored differently from this container, which the visuals follow
+		if (talisman) BuildTalismanVisual(rootElement, talisman, slot->GetScreenPosition() - rootElement->GetLayoutOffset(), style);
 
 		if (slot->SupportsClick()) slot->SetOnClick([onClick, i, talisman]() { onClick(i, talisman); });
 		else std::cerr << "[EquipScreen] " << slot->GetName() << " can't be clicked - use a UIButton" << std::endl;

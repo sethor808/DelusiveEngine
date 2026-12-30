@@ -6,16 +6,44 @@
 #include <Delusive/Runtime/Collision/HitData.h>
 #include <Delusive/Runtime/UI/UICanvas.h>
 #include <Delusive/Runtime/UI/UIElement.h>
+#include <Delusive/Internal/Rendering/DelusiveRenderer.h>
+#include <Delusive/Runtime/Utils/DelusiveMacros.h>
 #include <imgui/imgui.h>
 #include <functional>
+#include <iterator>
+
+struct UIPreviewScreen {
+	const char* label;
+	glm::ivec2 size;
+};
+
+//Common shapes, so a layout can be checked without resizing the window
+static const UIPreviewScreen previewScreens[] = {
+	{ "Window", { 0, 0 } },
+	{ "1920x1080 (16:9)", { 1920, 1080 } },
+	{ "1280x720 (16:9)", { 1280, 720 } },
+	{ "3840x2160 (16:9 4K)", { 3840, 2160 } },
+	{ "1920x1200 (16:10)", { 1920, 1200 } },
+	{ "1280x800 (16:10 Steam Deck)", { 1280, 800 } },
+	{ "2560x1080 (21:9)", { 2560, 1080 } },
+	{ "3440x1440 (21:9)", { 3440, 1440 } },
+	{ "1024x768 (4:3)", { 1024, 768 } },
+};
+static constexpr int previewScreenCount = static_cast<int>(std::size(previewScreens));
 
 void EngineUI::RenderUIBuilder(Scene& scene) {
 	//Nothing updates the scene outside play, so the preview ticks here
 	UIManager* ui = scene.GetSystem<UIManager>();
 	if (ui) ui->Update(ImGui::GetIO().DeltaTime);
 
+	DrawUIScreenFrame();
+
 	if (!showUIBuilderPanel) return;
 	ImGui::Begin(UIBuilderPanelWindow, &showUIBuilderPanel);
+
+	ImGui::SetNextItemWidth(220.0f);
+	ImGui::Combo("Screen", &uiPreviewScreen, [](void*, int i) { return previewScreens[i].label; }, nullptr, previewScreenCount);
+	ImGui::SetItemTooltip("Lays the canvas out as it would show on this screen.\nThe dim frame is the 16:9 area; anchors decide what moves into the extra space.");
 
 	//The preview player feeds bound elements, e.g. the talisman stack
 	PlayerAgent* preview = scene.FetchPlayer();
@@ -175,6 +203,28 @@ void EngineUI::BuildUIPreview(Scene& scene) {
 	scene.AddAgent(std::move(player));
 
 	scene.AddSystem(std::make_unique<UIManager>(instance));
+}
+
+void EngineUI::ApplyUIPreviewScreen() {
+	const bool shown = currentMode == EditorMode::UIBuilder && uiPreviewScreen > 0 && uiPreviewScreen < previewScreenCount;
+	instance.renderer.SetUIPreviewSize(shown ? previewScreens[uiPreviewScreen].size : glm::ivec2(0));
+}
+
+void EngineUI::DrawUIScreenFrame() {
+	const DelusiveRenderer& renderer = instance.renderer;
+	ImGuiIO& io = ImGui::GetIO();
+	ImDrawList* drawList = ImGui::GetBackgroundDrawList();
+
+	//UI units to ImGui's coordinates, which are window points rather than pixels
+	const float scale = renderer.GetUIUnitPixels() / io.DisplayFramebufferScale.y;
+	const ImVec2 centre = { io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f };
+	auto DrawFrame = [&](const glm::vec2& half, ImU32 color) {
+		drawList->AddRect({ centre.x - half.x * scale, centre.y - half.y * scale }, { centre.x + half.x * scale, centre.y + half.y * scale }, color);
+	};
+
+	const glm::vec2 referenceHalf = glm::vec2(UI_REFERENCE_WIDTH, UI_REFERENCE_HEIGHT) / (2.0f * DELUSIVE_PIXEL_SCALE);
+	DrawFrame(referenceHalf, IM_COL32(255, 255, 255, 60));
+	if (renderer.GetUIPreviewSize().x > 0) DrawFrame(renderer.GetUIHalfExtents(), IM_COL32(255, 200, 80, 200));
 }
 
 void EngineUI::OpenCanvas(Scene& scene, UICanvas* canvas) {
