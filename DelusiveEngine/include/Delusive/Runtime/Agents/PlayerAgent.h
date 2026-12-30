@@ -27,8 +27,6 @@ public:
 	void LandHitEvent(const HitData&) override;
 	void ModifyOutgoingHit(HitData&) const override;
 	float GetHitboxScale() const override { return modified.hitboxScale; }
-	//Hits every agent off the player's team within radius, e.g. talisman explosions
-	void HitAround(float radius, int damage);
 	const std::vector<std::unique_ptr<Talisman>>& GetTalismans() { return talismans; }
 	//First unbroken talisman: the one the next hit damages
 	Talisman* GetActiveTalisman() const;
@@ -100,5 +98,4 @@ private:
 	void EndAttack();
 	//Past the hold, so dodges and swaps may cancel the rest
 	bool IsAttackRecovering() const;
-	std::vector<Agent*> FetchTargetsWithin(const glm::vec2& centre, float radius) const;
 };

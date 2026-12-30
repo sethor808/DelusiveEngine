@@ -95,16 +95,16 @@ namespace {
     }
 }
 
-SceneEditor::SceneEditor(DelusiveInstance& instance, bool agentOnly)
+SceneEditor::SceneEditor(DelusiveInstance& instance, bool agentOnly, const std::string& panelName)
 	: instance(instance), agentOnly(agentOnly) {
-}
-
-const char* SceneEditor::HierarchyWindow() const {
-	return agentOnly ? "Agent###AgentHierarchy" : "Hierarchy###SceneHierarchy";
-}
-
-const char* SceneEditor::InspectorWindow() const {
-	return agentOnly ? "Inspector###AgentInspector" : "Inspector###SceneInspector";
+	if (agentOnly) {
+		hierarchyWindow = panelName + "###" + panelName + "Hierarchy";
+		inspectorWindow = "Inspector###" + panelName + "Inspector";
+	}
+	else {
+		hierarchyWindow = "Hierarchy###SceneHierarchy";
+		inspectorWindow = "Inspector###SceneInspector";
+	}
 }
 
 #pragma region History

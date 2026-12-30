@@ -19,6 +19,7 @@ void EnemyAgent::RegisterProperties() {
     registry->Register("moveSpeed", &moveSpeed);
     registry->Register("damping", &damping);
     registry->Register("maxHealth", &maxHealth);
+    registry->Register("description", &description);
 }
 
 std::string EnemyAgent::GetType() const{
@@ -70,7 +71,15 @@ bool EnemyAgent::HitEvent(const HitData& hit) {
 	if (IsDestroyed()) return false;
 
 	damageTaken += hit.damage;
-	if (GetHealth() <= 0) Destroy();
+	const bool killed = GetHealth() <= 0;
+	for (ScriptComponent* component : GetComponentsOfType<ScriptComponent>()) {
+		BehaviourScript* script = component->GetScript();
+		if (!script) continue;
+		script->OnHit(hit);
+		if (killed) script->OnDeath();
+	}
+
+	if (killed) Destroy();
 	return true;
 }
 

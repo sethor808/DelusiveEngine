@@ -38,3 +38,7 @@
 #define SPRITE_FOLDER "../assets/sprites/"
 #define FONT_FOLDER "../assets/fonts/"
 #define SOUND_FOLDER "../assets/sounds/"
+
+//Source folders the editor writes new enemy scripts into
+#define ENEMY_SCRIPT_HEADER_FOLDER "../DelusiveScripts/include/Scripts/EnemyLogic/"
+#define ENEMY_SCRIPT_SOURCE_FOLDER "../DelusiveScripts/src/Scripts/EnemyLogic/"

@@ -10,6 +10,7 @@
 #include <Delusive/Runtime/UI/DelusiveUIRegistry.h>
 #include <Delusive/Runtime/Editor/AnimatorEditor.h>
 #include <Delusive/Runtime/Editor/SceneEditor.h>
+#include <Delusive/Runtime/Editor/EnemyCompendium.h>
 #include <Delusive/Runtime/Editor/EditorLog.h>
 #include <Delusive/Runtime/Core/DelusiveLibrary.h>
 #include <imgui/imgui_internal.h>
@@ -41,6 +42,7 @@ namespace {
 	const ModeTab ModeTabs[] = {
 		{ EditorMode::SceneEditor, "Scene", "Lay out a level: place agents and systems, then Play" },
 		{ EditorMode::AgentEditor, "Agent", "Build one reusable agent (a character or prop), saved as an .agent file" },
+		{ EditorMode::EnemyCompendium, "Enemies", "Every enemy type: stats, behaviour script and a test fight against the player" },
 		{ EditorMode::AnimatorEditor, "Animator", "Frames, hit/hurt boxes and transitions for a character's animation set" },
 		{ EditorMode::UIBuilder, "UI", "Menus and HUD canvases" },
 		{ EditorMode::GameView, "Game", "The scene as the player sees it, through its camera - press Play to try it" },
@@ -98,6 +100,7 @@ EngineUI::EngineUI(GameManager& game)
     animatorEditor = std::make_unique<AnimatorEditor>(instance);
     sceneEditor = std::make_unique<SceneEditor>(instance);
 	agentEditor = std::make_unique<SceneEditor>(instance, true);
+	enemyCompendium = std::make_unique<EnemyCompendium>(instance);
 
     currentMode = EditorMode::SceneEditor;
     loadedAssets = LoadSceneList();
@@ -109,16 +112,22 @@ void EngineUI::LinkEditorCamera(CameraAgent* cam) {
     editorCamera = cam;
     sceneEditor->LinkEditorCamera(cam);
 	agentEditor->LinkEditorCamera(cam);
+	enemyCompendium->GetEditor().LinkEditorCamera(cam);
 }
 
 bool EngineUI::ShowsScene() const {
 	return currentMode == EditorMode::SceneEditor || currentMode == EditorMode::GameView;
 }
 
+bool EngineUI::EditsAgent() const {
+	return currentMode == EditorMode::AgentEditor || currentMode == EditorMode::EnemyCompendium;
+}
+
 SceneEditor* EngineUI::ActiveSceneEditor() const {
 	switch (currentMode) {
 	case EditorMode::SceneEditor: return sceneEditor.get();
 	case EditorMode::AgentEditor: return agentEditor.get();
+	case EditorMode::EnemyCompendium: return &enemyCompendium->GetEditor();
 	default: return nullptr;
 	}
 }
@@ -127,6 +136,7 @@ const char* ViewModeToString(EditorMode mode) {
     switch (mode) {
     case EditorMode::SceneEditor: return "Scene Editor";
 	case EditorMode::AgentEditor: return "Agent Editor Panels"; //Renamed with the rebuild so the new panels get docked
+	case EditorMode::EnemyCompendium: return "Enemy Compendium";
     case EditorMode::AnimatorEditor: return "Animator";
     case EditorMode::UIBuilder: return "UI Builder";
     case EditorMode::GameView: return "Game View";
@@ -142,6 +152,7 @@ std::vector<std::string> EngineUI::LoadSceneList() {
         for (UICanvas* canvas : gameManager.GetUIRegistry().List()) sceneNames.push_back(canvas->GetName());
         return sceneNames;
     }
+    if (currentMode == EditorMode::EnemyCompendium) return enemyCompendium->Refresh();
 
     //Modes without an asset folder (UI Builder, Game View) just list nothing
     std::error_code ec;
@@ -178,6 +189,9 @@ void EngineUI::Render(Scene& topBarScene) {
         break;
     case EditorMode::AgentEditor:
         RenderAgentEditor(scene);
+        break;
+    case EditorMode::EnemyCompendium:
+        RenderEnemyCompendium(scene);
         break;
     case EditorMode::AnimatorEditor:
         RenderAnimatorEditor(scene);
@@ -220,6 +234,17 @@ void EngineUI::BuildDefaultLayout(ImGuiID dockID) {
 		const ImGuiID left = Split(ImGuiDir_Left, 0.18f);
 		const ImGuiID right = Split(ImGuiDir_Right, 0.34f);
 		ImGui::DockBuilderDockWindow(editor->HierarchyWindow(), left);
+		ImGui::DockBuilderDockWindow(editor->InspectorWindow(), right);
+		break;
+	}
+	case EditorMode::EnemyCompendium: {
+		const SceneEditor* editor = ActiveSceneEditor();
+		const ImGuiID left = Split(ImGuiDir_Left, 0.24f);
+		const ImGuiID right = Split(ImGuiDir_Right, 0.34f);
+		ImGuiID components = 0;
+		const ImGuiID list = ImGui::DockBuilderSplitNode(left, ImGuiDir_Up, 0.6f, nullptr, &components);
+		ImGui::DockBuilderDockWindow(EnemyCompendium::ListWindow, list);
+		ImGui::DockBuilderDockWindow(editor->HierarchyWindow(), components);
 		ImGui::DockBuilderDockWindow(editor->InspectorWindow(), right);
 		break;
 	}
@@ -327,6 +352,9 @@ void EngineUI::SwitchMode(Scene& scene, EditorMode mode) {
     case EditorMode::AgentEditor:
         scene.SetName("Agent Editor");
         break;
+    case EditorMode::EnemyCompendium:
+        scene.SetName("Enemies");
+        break;
     case EditorMode::AnimatorEditor:
         scene.SetName("Animator");
         break;
@@ -354,7 +382,8 @@ void EngineUI::OpenAsset(Scene& scene, const std::string& asset) {
         sceneEditor->SceneLoaded(scene);
         break;
     }
-    case EditorMode::AgentEditor: {
+    case EditorMode::AgentEditor:
+    case EditorMode::EnemyCompendium: {
         LoadAgentAsset(scene, fullPath);
         break;
     }
@@ -380,8 +409,8 @@ void EngineUI::LoadAgentAsset(Scene& scene, const std::string& path) {
     if (auto agent = Agent::LoadFromFile(path, instance, &scene)) {
         scene.AddAgent(std::move(agent));
     }
-	agentEditor->SceneLoaded(scene);
-    //On failure RenderAgentEditor falls back to a blank PlayerAgent
+	ActiveSceneEditor()->SceneLoaded(scene);
+    //On failure the mode falls back to a blank agent
 }
 
 std::string EngineUI::GetPath(std::string fileName) {
@@ -391,6 +420,7 @@ std::string EngineUI::GetPath(std::string fileName) {
 	case EditorMode::GameView:
         return std::string(SCENE_PATH) + fileName + SCENE_EXT;
     case EditorMode::AgentEditor:
+    case EditorMode::EnemyCompendium:
         return std::string(AGENT_PATH) + fileName + AGENT_EXT;
     case EditorMode::AnimatorEditor:
         return std::string(ANIM_PATH) + fileName + ANIM_EXT;
@@ -418,7 +448,8 @@ bool EngineUI::HasUnsavedChanges() {
 	switch (currentMode) {
 	case EditorMode::SceneEditor:
 	case EditorMode::GameView: return sceneEditor->IsDirty();
-	case EditorMode::AgentEditor: return agentEditor->IsDirty();
+	case EditorMode::AgentEditor:
+	case EditorMode::EnemyCompendium: return ActiveSceneEditor()->IsDirty();
 	case EditorMode::AnimatorEditor: return animatorEditor->IsDirty();
 	default: return false;
 	}
@@ -441,13 +472,14 @@ bool EngineUI::SaveCurrent(Scene& scene) {
 		}
 		break;
 	}
-	case EditorMode::AgentEditor: {
+	case EditorMode::AgentEditor:
+	case EditorMode::EnemyCompendium: {
 		if (scene.GetAgents().empty()) break;
 		bool remapped = false;
 		saved = scene.GetAgents().front()->SaveToFile(savePath, &remapped);
 		//Saved as a copy - reload so the live agent carries the copy's fresh ids
 		if (saved && remapped) LoadAgentAsset(scene, savePath);
-		else if (saved) agentEditor->SceneSaved(scene);
+		else if (saved) ActiveSceneEditor()->SceneSaved(scene);
 		break;
 	}
 	case EditorMode::AnimatorEditor:
@@ -704,7 +736,8 @@ const char* EngineUI::AssetFolder() const {
 	switch (currentMode) {
 	case EditorMode::SceneEditor:
 	case EditorMode::GameView: return SCENE_PATH;
-	case EditorMode::AgentEditor: return AGENT_PATH;
+	case EditorMode::AgentEditor:
+	case EditorMode::EnemyCompendium: return AGENT_PATH;
 	case EditorMode::AnimatorEditor: return ANIM_PATH;
 	default: return "";
 	}
@@ -712,6 +745,7 @@ const char* EngineUI::AssetFolder() const {
 
 std::string EngineUI::EmptyAssetsHint() const {
 	if (currentMode == EditorMode::UIBuilder) return "No canvases yet - click New";
+	if (currentMode == EditorMode::EnemyCompendium) return "No enemies yet - click New";
 	const std::string folder = AssetFolder();
 	if (folder.empty()) return "Nothing to open here";
 	if (!std::filesystem::exists(folder)) {
@@ -723,12 +757,12 @@ std::string EngineUI::EmptyAssetsHint() const {
 
 void EngineUI::EmptyStateHint() {
 	if (HasOpenAsset() || gameManager.IsPlaying()) return;
-	if (!ShowsScene() && currentMode != EditorMode::AgentEditor) return;
+	if (!ShowsScene() && !EditsAgent()) return;
 
-	const char* title = ShowsScene() ? "No scene open" : "No agent open";
+	const char* title = ShowsScene() ? "No scene open" : currentMode == EditorMode::EnemyCompendium ? "No enemy open" : "No agent open";
 	const char* hint = "Pick one from the list at the top, or click New";
 	if (currentMode == EditorMode::GameView) hint = "Pick a scene from the list at the top";
-	else if (currentMode == EditorMode::AgentEditor) hint = "Pick one from the list at the top, or click New - the agent shown here can't be saved";
+	else if (EditsAgent()) hint = "Pick one from the list at the top, or click New - the agent shown here can't be saved";
 	const std::string missing = loadedAssets.empty() ? EmptyAssetsHint() : "";
 
 	//Drawn behind the panels, in the middle of the view
@@ -853,10 +887,13 @@ void EngineUI::RenderTopBar(Scene& scene) {
         ImGui::EndDisabled();
 
         ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 3.0f);
-		if (ShowsScene()) {
+		//Enemies mode plays a test fight in place of the scene
+		const bool testFight = currentMode == EditorMode::EnemyCompendium;
+		if (ShowsScene() || testFight) {
             ImGui::PushStyleColor(ImGuiCol_Button, playing ? ImVec4(0.65f, 0.2f, 0.2f, 1.0f) : ImVec4(0.2f, 0.5f, 0.25f, 1.0f));
-            if (ImGui::Button(playing ? "Stop" : "Play")) {
+            if (ImGui::Button(playing ? "Stop" : testFight ? "Test" : "Play")) {
                 if (playing) StopPlaying(scene);
+                else if (testFight) enemyCompendium->StartTest(gameManager);
                 else {
                     sceneEditor->ClearSelection(scene);
                     gameManager.Play();
@@ -864,6 +901,7 @@ void EngineUI::RenderTopBar(Scene& scene) {
                 }
             }
             ImGui::PopStyleColor();
+            if (testFight && !playing) ImGui::SetItemTooltip("Fight the open enemy, unsaved edits included - arena and count are in the Enemies panel");
 
 			if (playing && !ShowsGameView() && gameManager.GetActiveScene().HasCamera()) {
                 ImGui::SameLine();
@@ -966,6 +1004,7 @@ void EngineUI::RenderTopBar(Scene& scene) {
                     sceneName = assetNameBuffer;
                     break;
                 case EditorMode::AgentEditor:
+                case EditorMode::EnemyCompendium:
                     sceneName = "Agent Editing View";
                     break;
                 case EditorMode::AnimatorEditor:
@@ -981,12 +1020,14 @@ void EngineUI::RenderTopBar(Scene& scene) {
                     scene.SaveToFile(GetPath(selectedAsset));
                     sceneEditor->SceneLoaded(scene);
                 }
-                else if (currentMode == EditorMode::AgentEditor) {
-                    auto agent = std::make_unique<PlayerAgent>(instance);
+                else if (EditsAgent()) {
+                    std::unique_ptr<Agent> agent = currentMode == EditorMode::EnemyCompendium
+                        ? enemyCompendium->CreateEnemy(selectedAsset)
+                        : std::make_unique<PlayerAgent>(instance);
                     agent->SetName(selectedAsset);
                     agent->SaveToFile(GetPath(selectedAsset));
                     scene.AddAgent(std::move(agent));
-					agentEditor->SceneLoaded(scene);
+					ActiveSceneEditor()->SceneLoaded(scene);
                 }
                 else if (currentMode == EditorMode::AnimatorEditor) {
                     animatorEditor->Create(GetPath(selectedAsset), selectedAsset);
@@ -1025,6 +1066,20 @@ void EngineUI::RenderAgentEditor(Scene& scene) {
 		agentEditor->SceneLoaded(scene);
 	}
 	agentEditor->Render(scene, gameManager.IsPlaying());
+}
+
+void EngineUI::RenderEnemyCompendium(Scene& scene) {
+	//A blank enemy until one is opened or created - it has no file to save to
+	if (scene.GetAgents().empty()) {
+		std::unique_ptr<Agent> enemy = enemyCompendium->CreateEnemy("New Enemy");
+		enemy->SetID(UUID::GenerateRandom());
+		scene.AddAgent(std::move(enemy));
+		enemyCompendium->GetEditor().SceneLoaded(scene);
+	}
+
+	const std::string open = HasOpenAsset() ? selectedAsset : "";
+	const std::string picked = enemyCompendium->Render(scene, gameManager.IsPlaying(), open);
+	if (!picked.empty() && picked != open) Guarded([this, picked](Scene& editing) { OpenAsset(editing, picked); });
 }
 
 void EngineUI::LogButton(float right) {

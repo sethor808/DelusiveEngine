@@ -22,8 +22,9 @@ class CameraAgent;
 //The Agent Editor is the same panels on a scene holding just the agent being edited.
 class SceneEditor {
 public:
-	//agentOnly: the Agent Editor - no systems, and only components are added or removed
-	explicit SceneEditor(DelusiveInstance&, bool agentOnly = false);
+	//agentOnly: the Agent Editor - no systems, and only components are added or removed.
+	//panelName titles an agent-only editor's panels and keeps their docking apart
+	explicit SceneEditor(DelusiveInstance&, bool agentOnly = false, const std::string& panelName = "Agent");
 
     //playing: scene is the play copy - shown live, but not recorded or picked in the view
     void Render(Scene&, bool playing);
@@ -48,8 +49,8 @@ public:
     void LinkEditorCamera(CameraAgent* cam) { editorCamera = cam; }
 
 	//Window names - EngineUI docks them into the mode's layout the first time
-	const char* HierarchyWindow() const;
-	const char* InspectorWindow() const;
+	const char* HierarchyWindow() const { return hierarchyWindow.c_str(); }
+	const char* InspectorWindow() const { return inspectorWindow.c_str(); }
 
 private:
     using Blocks = std::vector<DelusiveParser::DataBlock>;
@@ -68,6 +69,8 @@ private:
     DelusiveInstance& instance;
     CameraAgent* editorCamera = nullptr;
 	bool agentOnly = false;
+	std::string hierarchyWindow;
+	std::string inspectorWindow;
 
     Selection selection;
     //The component whose editor mode is on (collider handles); resolved by id to turn it off

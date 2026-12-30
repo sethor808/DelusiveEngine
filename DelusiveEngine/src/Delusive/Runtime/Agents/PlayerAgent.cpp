@@ -268,32 +268,6 @@ void PlayerAgent::ModifyOutgoingHit(HitData& hit) const {
 	hit.damage = static_cast<int>(std::lround(hit.damage * modified.damageMultiplier));
 }
 
-void PlayerAgent::HitAround(float radius, int damage) {
-	for (Agent* target : FetchTargetsWithin(transform.position, radius)) {
-		const glm::vec2 offset = target->GetTransform().position - transform.position;
-		const float distance = glm::length(offset);
-
-		HitData hit;
-		hit.attacker = this;
-		hit.target = target;
-		hit.damage = damage;
-		hit.parryable = false;
-		if (distance > 0.0f) hit.direction = offset / distance;
-		target->HitEvent(hit);
-	}
-}
-
-std::vector<Agent*> PlayerAgent::FetchTargetsWithin(const glm::vec2& centre, float radius) const {
-	std::vector<Agent*> targets;
-	if (!sceneLink) return targets;
-
-	for (auto& agent : sceneLink->GetAgents()) {
-		if (agent.get() == this || (team != 0 && agent->GetTeam() == team)) continue;
-		if (glm::length(agent->GetTransform().position - centre) <= radius) targets.push_back(agent.get());
-	}
-	return targets;
-}
-
 Talisman* PlayerAgent::GetActiveTalisman() const {
 	for (const auto& talisman : talismans) {
 		if (!talisman->GetIsBroken()) return talisman.get();

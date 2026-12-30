@@ -22,10 +22,16 @@ public:
 	//Combat
 	bool HitEvent(const HitData&) override;
 	int GetHealth() const { return maxHealth - damageTaken; }
+	int GetMaxHealth() const { return maxHealth; }
+	float GetMoveSpeed() const { return moveSpeed; }
+
+	//Compendium entry text
+	const std::string& GetDescription() const { return description; }
 
 private:
 	Agent* target = nullptr;
 
+	std::string description;
 	int maxHealth = 3;
 	int damageTaken = 0;
 

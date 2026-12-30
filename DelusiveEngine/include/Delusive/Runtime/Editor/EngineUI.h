@@ -13,6 +13,7 @@
 enum class EditorMode {
 	SceneEditor,
 	AgentEditor,
+	EnemyCompendium,
 	AnimatorEditor,
 	UIBuilder,
 	GameView
@@ -29,6 +30,7 @@ struct FrameStats {
 
 class AnimatorEditor;
 class SceneEditor;
+class EnemyCompendium;
 class EditorLog;
 class UICanvas;
 class UIElement;
@@ -49,6 +51,7 @@ public:
 	void RenderStatusBar(Scene& scene);
 	void RenderSceneEditor(Scene& scene);
 	void RenderAgentEditor(Scene& scene);
+	void RenderEnemyCompendium(Scene& scene);
 	void RenderAnimatorEditor(Scene& scene);
 	void RenderUIBuilder(Scene& scene);
 
@@ -89,6 +92,9 @@ private:
 
 	//Agent mode is the scene panels on a scene holding only the agent being edited
 	std::unique_ptr<SceneEditor> agentEditor;
+
+	//Enemies mode is the agent panels plus the compendium list and test fight
+	std::unique_ptr<EnemyCompendium> enemyCompendium;
 
 	EditorLog* log = nullptr;
 	bool showLog = false;
@@ -152,6 +158,8 @@ private:
 	bool HasUnsavedChanges();
 	//Scene and Game View show the same scene file
 	bool ShowsScene() const;
+	//Agent and Enemies modes edit one agent file
+	bool EditsAgent() const;
 	//The scene or agent editor behind the current mode, or null
 	SceneEditor* ActiveSceneEditor() const;
 	//Right-aligned to end at right; shows how many errors came in since the log was last open

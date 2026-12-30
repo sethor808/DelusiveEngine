@@ -15,6 +15,7 @@
 #include <limits>
 #include <sstream>
 #include <Delusive/Runtime/Core/TickState.h>
+#include <Delusive/Runtime/Collision/HitData.h>
 
 Agent::Agent(DelusiveInstance& instance)
 	: instance(instance), registry(std::make_unique<PropertyRegistry>())
@@ -330,4 +331,30 @@ void Agent::SyncTick(TickState& state) {
 	state.Sync(flashDuration);
 	if (!state.SyncCount(components.size())) return;
 	for (auto& component : components) component->SyncTick(state);
+}
+
+void Agent::HitAround(float radius, int damage) {
+	for (Agent* target : FetchTargetsWithin(transform.position, radius)) {
+		const glm::vec2 offset = target->GetTransform().position - transform.position;
+		const float distance = glm::length(offset);
+
+		HitData hit;
+		hit.attacker = this;
+		hit.target = target;
+		hit.damage = damage;
+		hit.parryable = false;
+		if (distance > 0.0f) hit.direction = offset / distance;
+		target->HitEvent(hit);
+	}
+}
+
+std::vector<Agent*> Agent::FetchTargetsWithin(const glm::vec2& centre, float radius) const {
+	std::vector<Agent*> targets;
+	if (!sceneLink) return targets;
+
+	for (auto& agent : sceneLink->GetAgents()) {
+		if (agent.get() == this || (team != 0 && agent->GetTeam() == team)) continue;
+		if (glm::length(agent->GetTransform().position - centre) <= radius) targets.push_back(agent.get());
+	}
+	return targets;
 }

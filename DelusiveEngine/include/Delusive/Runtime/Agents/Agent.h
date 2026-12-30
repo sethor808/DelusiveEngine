@@ -195,6 +195,7 @@ public:
     virtual bool IsStatic() const { return false; }
 	//0 = no team; hit/hurt boxes on the same team ignore each other
 	int GetTeam() const { return team; }
+	void SetTeam(int _team) { team = _team; }
 	//HitEvent on the agent hit (false if it ignored the hit), LandHitEvent on the attacker
 	virtual bool HitEvent(const HitData&) { return false; }
 	virtual void LandHitEvent(const HitData&) {}
@@ -202,6 +203,9 @@ public:
 	virtual void ModifyOutgoingHit(HitData&) const {}
 	//Scales this agent's hitboxes only
 	virtual float GetHitboxScale() const { return 1.0f; }
+	//Hits every agent off this agent's team within radius, e.g. explosions
+	void HitAround(float radius, int damage);
+	std::vector<Agent*> FetchTargetsWithin(const glm::vec2& centre, float radius) const;
 	//The scene removes destroyed agents at the end of its update
 	void Destroy() { toDelete = true; }
 	bool IsDestroyed() const { return toDelete; }
