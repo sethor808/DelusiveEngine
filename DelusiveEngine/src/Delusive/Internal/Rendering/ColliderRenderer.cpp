@@ -133,6 +133,12 @@ void ColliderRenderer::DrawPoints(const glm::vec2* points, std::size_t count, GL
 	glDrawArrays(mode, 0, static_cast<GLsizei>(count));
 }
 
+void ColliderRenderer::DrawLines(const std::vector<glm::vec2>& points, GLenum mode, const glm::vec4& color, const glm::mat4& projection) const {
+	shader->Use();
+	shader->SetVec4("color", color);
+	DrawPoints(points.data(), points.size(), mode, projection);
+}
+
 void ColliderRenderer::DrawHandle(const glm::vec2& center, const glm::mat4& projection) const {
     shader->Use();
     glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(center, 0.0f));

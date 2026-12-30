@@ -418,6 +418,10 @@ void Scene::Draw(const ColliderRenderer& colRenderer, const glm::mat4& projectio
 		entry.sprite->Draw(projection);
 	}
 
+	for (auto& system : systems) {
+		if (auto* nav = dynamic_cast<PathfindingSystem*>(system.get())) nav->DrawDebug(colRenderer, projection);
+	}
+
 	//Renderer::BeginUIRenderPass();
 	for (auto& system : systems) {
 		system->Draw(instance.renderer.GetUIProjection());
