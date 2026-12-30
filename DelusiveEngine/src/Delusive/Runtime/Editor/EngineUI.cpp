@@ -25,6 +25,13 @@
 namespace {
 	const ImVec4 PlayingBarColour(0.12f, 0.32f, 0.16f, 1.0f);
 	const ImU32 PlayingFrameColour = IM_COL32(90, 220, 110, 255);
+	const ImU32 TabStripColour = IM_COL32(14, 15, 20, 255);
+	const ImVec4 TabColour(0.15f, 0.16f, 0.21f, 1.0f);
+	const ImVec4 TabBorderColour(0.34f, 0.37f, 0.46f, 1.0f);
+	const ImVec4 TabHoveredColour(0.22f, 0.24f, 0.30f, 1.0f);
+	const ImVec4 ActiveTabColour(0.27f, 0.30f, 0.40f, 1.0f);
+	const ImVec4 TabTextColour(0.62f, 0.64f, 0.70f, 1.0f);
+	const ImU32 ActiveTabLineColour = IM_COL32(255, 190, 70, 255);
 
 	struct ModeTab {
 		EditorMode mode;
@@ -743,22 +750,49 @@ void EngineUI::RenderTopBar(Scene& scene) {
     const bool playTint = gameManager.IsPlaying();
     if (playTint) ImGui::PushStyleColor(ImGuiCol_MenuBarBg, PlayingBarColour);
     if (ImGui::BeginMainMenuBar()) {
-        //Modes as tabs - one click, always in view
-        for (const ModeTab& tab : ModeTabs) {
-            const ImVec2 size(ImGui::CalcTextSize(tab.label).x, 0.0f);
-            if (ImGui::Selectable(tab.label, currentMode == tab.mode, ImGuiSelectableFlags_None, size) && currentMode != tab.mode) {
-                const EditorMode mode = tab.mode;
+		//Modes as a tab strip, set apart from the action buttons - the open tab is lit and underlined
+		ImDrawList* draw = ImGui::GetWindowDrawList();
+		draw->ChannelsSplit(2);
+		draw->ChannelsSetCurrent(1);
+		const ImVec2 stripMin(ImGui::GetCursorScreenPos().x - 4.0f, ImGui::GetWindowPos().y);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3.0f);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(3.0f, ImGui::GetStyle().ItemSpacing.y));
+		ImGui::PushStyleColor(ImGuiCol_Border, TabBorderColour);
+		for (const ModeTab& tab : ModeTabs) {
+			const bool open = currentMode == tab.mode;
+			ImGui::PushStyleColor(ImGuiCol_Button, open ? ActiveTabColour : TabColour);
+			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, open ? ActiveTabColour : TabHoveredColour);
+			ImGui::PushStyleColor(ImGuiCol_ButtonActive, ActiveTabColour);
+			ImGui::PushStyleColor(ImGuiCol_Text, open ? ImGui::GetStyle().Colors[ImGuiCol_Text] : TabTextColour);
+			const bool clicked = ImGui::Button(tab.label);
+			ImGui::PopStyleColor(4);
+			if (open) {
+				const ImVec2 min = ImGui::GetItemRectMin();
+				const ImVec2 max = ImGui::GetItemRectMax();
+				draw->AddLine(ImVec2(min.x, max.y - 1.0f), ImVec2(max.x, max.y - 1.0f), ActiveTabLineColour, 2.0f);
+			}
+			if (clicked && !open) {
+				const EditorMode mode = tab.mode;
 				//Scene and Game View share the open scene, and play carries on between them
 				if (ShowsScene() && (mode == EditorMode::SceneEditor || mode == EditorMode::GameView)) {
 					sceneEditor->ClearSelection(gameManager.GetActiveScene());
 					currentMode = mode;
 				}
-                else Guarded([this, mode](Scene& editing) { SwitchMode(editing, mode); });
-            }
-            ImGui::SetItemTooltip("%s", tab.tip);
-            ImGui::SameLine();
-        }
-        ImGui::Separator();
+				else Guarded([this, mode](Scene& editing) { SwitchMode(editing, mode); });
+			}
+			ImGui::SetItemTooltip("%s", tab.tip);
+			ImGui::SameLine();
+		}
+		ImGui::PopStyleColor();
+		ImGui::PopStyleVar(3);
+
+		const ImVec2 stripMax(ImGui::GetItemRectMax().x + 4.0f, ImGui::GetWindowPos().y + ImGui::GetWindowHeight());
+		draw->ChannelsSetCurrent(0);
+		draw->AddRectFilled(stripMin, stripMax, TabStripColour);
+		draw->ChannelsMerge();
+		ImGui::Dummy(ImVec2(12.0f, 0.0f));
+		ImGui::SameLine();
 
         ImGui::SetNextItemWidth(220.0f);
         const std::string preview = HasOpenAsset() ? selectedAsset + (HasUnsavedChanges() ? " *" : "") : "(nothing open)";
