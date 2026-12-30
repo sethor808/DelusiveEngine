@@ -4,6 +4,7 @@
 
 class AnimatorComponent;
 class EnemyAgent;
+class PathfindingComponent;
 
 //Base for enemy behaviour scripts. Override Update, call EnemyScript::Update first, then
 //switch on GetState(). The base keeps the state, its timer and movement in sync with
@@ -32,14 +33,19 @@ protected:
 	float DistanceToTarget();
 	//Unit vector toward the target, zero when on top of it
 	glm::vec2 DirectionToTarget();
+	//No wall between this enemy and the target
+	bool CanSeeTarget();
 
-	//Movement - keeps going toward the goal until it arrives or Stop is called
+	//Movement - paths around walls with a PathfindingComponent, otherwise a straight line.
+	//Keeps going toward the goal until it arrives or Stop is called
 	void MoveTo(const glm::vec2& goal);
 	void MoveTo(const glm::vec2& goal, float speed);
 	//Steps distance away from threat
 	void MoveAway(const glm::vec2& threat, float distance);
 	void Stop();
-	bool HasArrived() const { return !moving; }
+	bool HasArrived() const;
+	//This tick's move as a unit vector, for facing and poses
+	glm::vec2 GetMoveDirection() const;
 	//The enemy's moveSpeed
 	float GetSpeed() const;
 
@@ -61,6 +67,7 @@ protected:
 
 	EnemyAgent* GetEnemy() const;
 	AnimatorComponent* GetAnimator() const;
+	PathfindingComponent* GetPathfinding() const;
 
 private:
 	int state = 0;
@@ -68,7 +75,9 @@ private:
 	bool stateStarted = false;
 	bool stateEntered = true;
 
+	//Straight-line movement, when there is no PathfindingComponent
 	glm::vec2 moveGoal = { 0.0f, 0.0f };
+	glm::vec2 moveDirection = { 0.0f, 0.0f };
 	float moveSpeed = 0.0f;
 	bool moving = false;
 

@@ -175,6 +175,7 @@ std::unique_ptr<Agent> EnemyCompendium::CreateEnemy(const std::string& name) {
 	enemy->AddComponent<SpriteComponent>()->SetTexturePath(DEFAULT_SPRITE);
 	enemy->AddComponent<HurtboxCollider>()->SetName("Hurtbox");
 	enemy->AddComponent<ScriptComponent>()->SetName("Behaviour");
+	enemy->AddComponent<PathfindingComponent>()->SetName("Pathfinding");
 	return enemy;
 }
 

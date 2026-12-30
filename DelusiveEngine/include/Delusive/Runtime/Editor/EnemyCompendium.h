@@ -23,7 +23,7 @@ public:
 
 	//Re-reads the agents folder; returns the enemy names, without the extension
 	std::vector<std::string> Refresh();
-	//A new enemy with a sprite, hurtbox and an empty script slot, ready to save
+	//A new enemy with a sprite, hurtbox, pathfinding and an empty script slot, ready to save
 	std::unique_ptr<Agent> CreateEnemy(const std::string& name);
 
 	//Draws the list and the open enemy's panels; returns an entry clicked to open, or empty

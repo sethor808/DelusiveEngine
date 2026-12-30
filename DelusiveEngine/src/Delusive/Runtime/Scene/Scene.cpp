@@ -6,6 +6,7 @@
 #include <Delusive/Runtime/Core/DelusiveData.h>
 #include <Delusive/Runtime/Core/DelusiveFactory.h>
 #include <Delusive/Runtime/Scene/UIManager.h>
+#include <Delusive/Runtime/Scene/PathfindingSystem.h>
 #include <Delusive/Runtime/Collision/HitData.h>
 #include <Delusive/Runtime/Core/TickState.h>
 #include <algorithm>
@@ -231,6 +232,7 @@ T* Scene::GetSystem() {
 	return nullptr;
 }
 template UIManager* Scene::GetSystem<UIManager>();
+template PathfindingSystem* Scene::GetSystem<PathfindingSystem>();
 
 void Scene::Update(float deltaTime) {
 	//A scene without a camera still plays; the editor shows it through its own view

@@ -3,6 +3,8 @@
 #include <Delusive/Runtime/Scene/Scene.h>
 #include <Delusive/Runtime/Components/AnimatorComponent.h>
 #include <Delusive/Runtime/Components/ScriptComponent.h>
+#include <Delusive/Runtime/Components/PathfindingComponent.h>
+#include <Delusive/Runtime/Scene/PathfindingSystem.h>
 #include <Delusive/Runtime/Core/DelusiveRegistry.h>
 #include <Delusive/Runtime/Core/TickState.h>
 #include <Delusive/Runtime/Utils/DelusiveMacros.h>
@@ -32,6 +34,7 @@ void EnemyScript::SyncTick(TickState& tick) {
 	tick.Sync(stateStarted);
 	tick.Sync(stateEntered);
 	tick.Sync(moveGoal);
+	tick.Sync(moveDirection);
 	tick.Sync(moveSpeed);
 	tick.Sync(moving);
 }
@@ -71,6 +74,13 @@ glm::vec2 EnemyScript::DirectionToTarget() {
 	return distance > 0.0001f ? offset / distance : glm::vec2(0.0f);
 }
 
+bool EnemyScript::CanSeeTarget() {
+	Scene* scene = owner ? owner->GetScene() : nullptr;
+	PathfindingSystem* system = scene ? scene->GetSystem<PathfindingSystem>() : nullptr;
+	if (!system) return HasTarget();
+	return HasTarget() && system->CanSee(Position(), TargetPosition());
+}
+
 #pragma endregion
 
 #pragma region Movement
@@ -80,12 +90,21 @@ void EnemyScript::MoveTo(const glm::vec2& goal) {
 }
 
 void EnemyScript::MoveTo(const glm::vec2& goal, float speed) {
+	if (PathfindingComponent* pathfinding = GetPathfinding()) {
+		pathfinding->MoveTo(goal, speed);
+		return;
+	}
 	moveGoal = goal;
 	moveSpeed = speed;
 	moving = true;
 }
 
 void EnemyScript::MoveAway(const glm::vec2& threat, float distance) {
+	if (PathfindingComponent* pathfinding = GetPathfinding()) {
+		pathfinding->SetSpeed(GetSpeed());
+		pathfinding->MoveAway(threat, distance);
+		return;
+	}
 	glm::vec2 away = Position() - threat;
 	const float length = glm::length(away);
 	away = length > 0.0001f ? away / length : glm::vec2(1.0f, 0.0f);
@@ -93,7 +112,18 @@ void EnemyScript::MoveAway(const glm::vec2& threat, float distance) {
 }
 
 void EnemyScript::Stop() {
+	if (PathfindingComponent* pathfinding = GetPathfinding()) pathfinding->Stop();
 	moving = false;
+}
+
+bool EnemyScript::HasArrived() const {
+	if (PathfindingComponent* pathfinding = GetPathfinding()) return pathfinding->HasArrived();
+	return !moving;
+}
+
+glm::vec2 EnemyScript::GetMoveDirection() const {
+	if (PathfindingComponent* pathfinding = GetPathfinding()) return pathfinding->GetMoveDirection();
+	return moveDirection;
 }
 
 float EnemyScript::GetSpeed() const {
@@ -102,6 +132,7 @@ float EnemyScript::GetSpeed() const {
 }
 
 void EnemyScript::StepMovement(float deltaTime) {
+	moveDirection = glm::vec2(0.0f);
 	if (!moving || !owner) return;
 
 	glm::vec2& position = owner->GetTransform().position;
@@ -113,7 +144,8 @@ void EnemyScript::StepMovement(float deltaTime) {
 		moving = false;
 		return;
 	}
-	position += offset / distance * step;
+	moveDirection = offset / distance;
+	position += moveDirection * step;
 }
 
 #pragma endregion
@@ -183,4 +215,8 @@ EnemyAgent* EnemyScript::GetEnemy() const {
 
 AnimatorComponent* EnemyScript::GetAnimator() const {
 	return owner ? owner->GetComponent<AnimatorComponent>() : nullptr;
+}
+
+PathfindingComponent* EnemyScript::GetPathfinding() const {
+	return owner ? owner->GetComponent<PathfindingComponent>() : nullptr;
 }
