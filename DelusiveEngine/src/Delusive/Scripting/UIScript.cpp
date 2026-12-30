@@ -15,6 +15,7 @@ void UIScript::RegisterProperties() {
     //type is filled in at save time so it always names the most derived script
 
     registry->Register("id", &id);
+    registry->Register("scriptName", &scriptName);
 }
 
 void UIScript::DrawImGui() {

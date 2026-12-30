@@ -9,6 +9,7 @@
 
 HealthDisplay::HealthDisplay()
 	: UIScript() {
+	scriptName = "HealthDisplay";
 	RegisterProperties();
 }
 
