@@ -24,6 +24,7 @@ void EquipScreen::RegisterProperties() {
 	registry->Register("confirmButtonID", &confirmButtonID);
 
 	registry->Register("iconSize", &style.iconSize);
+	registry->Register("stringSize", &style.stringSize);
 	registry->Register("stringSpacing", &style.stringSpacing);
 	registry->Register("stringXOffset", &style.stringXOffset);
 	registry->Register("stringYOffset", &style.stringYOffset);

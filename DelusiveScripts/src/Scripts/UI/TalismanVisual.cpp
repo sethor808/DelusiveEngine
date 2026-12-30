@@ -31,7 +31,7 @@ void BuildTalismanVisual(UIElement* parent, Talisman* talisman, const glm::vec2&
 		auto* stringImage = base->AddChild<UIImage>();
 		stringImage->SetName("TalismanString_" + std::to_string(i));
 		stringImage->SetTexturePath(talisman->GetStringTexture());
-		stringImage->SetSize({ style.iconSize, style.iconSize });
+		stringImage->SetSize({ style.stringSize, style.stringSize });
 		stringImage->SetPosition(origin + glm::vec2(firstX + style.stringSpacing * i + style.stringXOffset, style.stringYOffset));
 	}
 }

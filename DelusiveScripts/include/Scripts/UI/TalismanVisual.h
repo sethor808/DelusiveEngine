@@ -5,9 +5,10 @@ class Talisman;
 class UIElement;
 
 //Sizes and offsets for drawing a talisman and its strings, in UI units.
-//String sprites share the talisman's frame, so they are drawn at the talisman's size.
+//String sprites share the talisman's frame, so stringSize matching iconSize lines them up.
 struct TalismanVisualStyle {
 	float iconSize = 0.75f;
+	float stringSize = 0.75f;
 	float stringSpacing = 0.08f;
 	float stringXOffset = 0.0f;
 	float stringYOffset = 0.0f;

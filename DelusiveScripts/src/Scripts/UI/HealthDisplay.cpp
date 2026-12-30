@@ -21,6 +21,7 @@ void HealthDisplay::RegisterProperties() {
 	registry->Register("leftOffset", &leftOffset);
 	registry->Register("topOffset", &topOffset);
 	registry->Register("iconSize", &style.iconSize);
+	registry->Register("stringSize", &style.stringSize);
 	registry->Register("stringSpacing", &style.stringSpacing);
 	registry->Register("stringXOffset", &style.stringXOffset);
 	registry->Register("stringYOffset", &style.stringYOffset);
@@ -47,13 +48,15 @@ void HealthDisplay::OnUpdate(float) {
 
 	rootElement->ClearChildren();
 
-	//A broken talisman is gone from the display, so the rest move up
-	float x = 0.0f;
-	for (const auto& talisman : player->GetTalismans()) {
-		if (talisman->GetIsBroken()) continue;
+	//Hits take the first talisman in the stack, drawn rightmost, so a broken one
+	//leaves from the right end and the rest stay where they are
+	const auto& talismans = player->GetTalismans();
+	const int count = static_cast<int>(talismans.size());
+	for (int i = 0; i < count; ++i) {
+		if (talismans[i]->GetIsBroken()) continue;
 
-		BuildTalismanVisual(rootElement, talisman.get(), origin + glm::vec2(x, 0.0f), style);
-		x += spacing;
+		const float x = spacing * static_cast<float>(count - 1 - i);
+		BuildTalismanVisual(rootElement, talismans[i].get(), origin + glm::vec2(x, 0.0f), style);
 	}
 }
 
@@ -69,7 +72,10 @@ glm::vec2 HealthDisplay::FetchOrigin() const {
 
 //Everything the visuals depend on, so equal text means nothing needs rebuilding
 std::string HealthDisplay::Describe(const glm::vec2& origin) const {
-	std::string text = std::to_string(origin.x) + "," + std::to_string(origin.y);
+	//Settings are included so an inspector edit shows straight away
+	std::string text = std::to_string(origin.x) + "," + std::to_string(origin.y) + "," + std::to_string(spacing)
+		+ "," + std::to_string(style.iconSize) + "," + std::to_string(style.stringSize) + "," + std::to_string(style.stringSpacing)
+		+ "," + std::to_string(style.stringXOffset) + "," + std::to_string(style.stringYOffset);
 
 	for (const auto& talisman : player->GetTalismans()) {
 		if (talisman->GetIsBroken()) continue;
