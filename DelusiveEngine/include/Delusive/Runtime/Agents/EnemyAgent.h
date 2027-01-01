@@ -1,5 +1,6 @@
 #pragma once
 #include <Delusive/Runtime/Agents/Agent.h>
+#include <Delusive/Runtime/Combat/AttackRunner.h>
 #include <Delusive/Scripting/BehaviourScript.h>
 #include <Delusive/Runtime/Core/DelusiveRegistry.h>
 
@@ -15,6 +16,7 @@ public:
 	void DrawImGui() ;
 	std::string GetType() const override;
 	void RegisterProperties() override;
+	void DrawPropertiesImGui() override;
 
 	//EnemyAgent logic
 	void SetTarget(Agent*);
@@ -23,6 +25,9 @@ public:
 	bool HitEvent(const HitData&) override;
 	int GetHealth() const { return maxHealth - damageTaken; }
 	int GetMaxHealth() const { return maxHealth; }
+	void SetMaxHealth(int health) { maxHealth = health; }
+	void ModifyOutgoingHit(HitData&) const override;
+	AttackRunner& GetAttacks() { return attacks; }
 	float GetMoveSpeed() const { return moveSpeed; }
 
 	//Compendium entry text
@@ -34,6 +39,7 @@ private:
 	std::string description;
 	int maxHealth = 3;
 	int damageTaken = 0;
+	AttackRunner attacks;
 
 	glm::vec2 velocity = { 0.0f, 0.0f };
 	glm::vec2 acceleration = { 0.0f, 0.0f };

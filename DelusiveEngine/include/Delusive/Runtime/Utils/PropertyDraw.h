@@ -5,6 +5,7 @@
 
 //==== [ZONE: PropertyDraw — editor draws for Property.inl custom types, bodies in PropertyDraw.cpp] ====
 struct DelusiveInstance;
+namespace DelusiveParser { struct DataBlock; }
 class Agent;
 class Scene;
 class Component;
@@ -25,9 +26,13 @@ namespace DelusiveEditorContext {
 	Scene* GetScene();
 }
 
+//A block's saved name and its file, e.g. "Player (Player.anim)"
+std::string BlockLabel(const DelusiveParser::DataBlock&);
 //Popup listing the files under folder with a filter - true on the frame one is picked
 bool DrawFilePicker(const char* popupID, const char* folder, std::initializer_list<const char*> extensions, std::string& path);
 bool DrawImagePicker(const char* popupID, std::string& path);
+//Combo of every library block in a category by name - true on the frame another is picked
+bool DrawBlockPicker(const char* label, const std::string& category, UUID& id, const char* none = "<none>");
 void DrawTextureUI(DelusiveTexture&, const std::string& name);
 void DrawFontUI(DelusiveFont&, const std::string& name);
 void DrawLinkUI(DelusiveLink<Agent>&, const std::string& name);

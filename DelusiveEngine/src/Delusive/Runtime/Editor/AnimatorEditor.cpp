@@ -382,6 +382,15 @@ Branch* AnimatorEditor::CurrentBranch() {
     return &set->branches[branch];
 }
 
+void AnimatorEditor::SelectBranch(const UUID& id) {
+	if (!set) return;
+	for (int i = 0; i < (int)set->branches.size(); ++i) {
+		if (set->branches[i].id != id) continue;
+		branch = i;
+		SelectFrame(set->branches[i].frames.empty() ? -1 : 0);
+	}
+}
+
 Frame* AnimatorEditor::CurrentFrame() {
     Branch* b = CurrentBranch();
     if (!b || frame < 0 || frame >= (int)b->frames.size()) return nullptr;

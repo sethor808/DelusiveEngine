@@ -29,6 +29,8 @@
 #define AGENT_EXT ".agent"
 #define ANIM_PATH "../assets/animations/"
 #define ANIM_EXT ".anim"
+#define ATTACK_PATH "../assets/attacks/"
+#define ATTACK_EXT ".attacks"
 #define CANVAS_PATH "../assets/canvases/"
 #define CANVAS_EXT ".canvas"
 

@@ -1,5 +1,7 @@
 #include <Delusive/Runtime/Utils/PropertyDraw.h>
 #include <Delusive/Runtime/Core/DelusiveData.h>
+#include <Delusive/Runtime/Core/DelusiveInstance.h>
+#include <Delusive/Runtime/Core/DelusiveLibrary.h>
 #include <Delusive/Runtime/Utils/DelusiveMacros.h>
 #include <Delusive/Runtime/Agents/Agent.h>
 #include <Delusive/Runtime/Scene/Scene.h>
@@ -8,6 +10,8 @@
 #include <imgui/imgui.h>
 #include <filesystem>
 #include <functional>
+#include <iomanip>
+#include <sstream>
 #include <algorithm>
 #include <iostream>
 #include <vector>
@@ -85,6 +89,34 @@ bool DrawFilePicker(const char* popupID, const char* folder, std::initializer_li
 
 bool DrawImagePicker(const char* popupID, std::string& path) {
 	return DrawFilePicker(popupID, SPRITE_FOLDER, { ".png", ".jpg", ".jpeg", ".bmp", ".tga" }, path);
+}
+
+std::string BlockLabel(const DelusiveParser::DataBlock& block) {
+	std::string name = "Unnamed";
+	const auto saved = block.properties.find("name");
+	if (saved != block.properties.end()) std::istringstream(saved->second) >> std::quoted(name);
+
+	const std::filesystem::path file = DelusiveEditorContext::GetInstance()->delusiveLibrary.GetSourceFile(block.id);
+	return name + " (" + file.filename().string() + ")";
+}
+
+bool DrawBlockPicker(const char* label, const std::string& category, UUID& id, const char* none) {
+	DelusiveInstance* instance = DelusiveEditorContext::GetInstance();
+	if (!instance) return false;
+
+	const DelusiveParser::DataBlock* linked = instance->delusiveLibrary.Find(id);
+	const std::string preview = linked ? BlockLabel(*linked) : id.IsValid() ? "<missing>" : none;
+	if (!ImGui::BeginCombo(label, preview.c_str())) return false;
+
+	const UUID before = id;
+	if (ImGui::Selectable(none, !id.IsValid())) id = UUID();
+	for (const DelusiveParser::DataBlock* block : instance->delusiveLibrary.List(category)) {
+		ImGui::PushID(block);
+		if (ImGui::Selectable(BlockLabel(*block).c_str(), block->id == id)) id = block->id;
+		ImGui::PopID();
+	}
+	ImGui::EndCombo();
+	return id != before;
 }
 
 void DrawTextureUI(DelusiveTexture& texture, const std::string& name) {

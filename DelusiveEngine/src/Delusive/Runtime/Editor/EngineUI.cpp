@@ -9,6 +9,7 @@
 #include <Delusive/Runtime/Components/TransformComponent.h>
 #include <Delusive/Runtime/UI/DelusiveUIRegistry.h>
 #include <Delusive/Runtime/Editor/AnimatorEditor.h>
+#include <Delusive/Runtime/Editor/AttackBuilder.h>
 #include <Delusive/Runtime/Editor/SceneEditor.h>
 #include <Delusive/Runtime/Editor/EnemyCompendium.h>
 #include <Delusive/Runtime/Editor/EditorLog.h>
@@ -44,6 +45,7 @@ namespace {
 		{ EditorMode::AgentEditor, "Agent", "Build one reusable agent (a character or prop), saved as an .agent file" },
 		{ EditorMode::EnemyCompendium, "Enemies", "Every enemy type: stats, behaviour script and a test fight against the player" },
 		{ EditorMode::AnimatorEditor, "Animator", "Frames, hit/hurt boxes and transitions for a character's animation set" },
+		{ EditorMode::AttackBuilder, "Attacks", "Combo maps: which pose each press leads to, its damage and timing, and a test fight" },
 		{ EditorMode::UIBuilder, "UI", "Menus and HUD canvases" },
 		{ EditorMode::GameView, "Game", "The scene as the player sees it, through its camera - press Play to try it" },
 	};
@@ -56,7 +58,7 @@ namespace {
 	const Shortcut ShortcutSheet[] = {
 		{ "", "Everywhere" },
 		{ "Ctrl+S", "Save" },
-		{ "Ctrl+Z", "Undo (scene, agent and animator)" },
+		{ "Ctrl+Z", "Undo (everywhere but the UI Builder)" },
 		{ "Ctrl+Y / Ctrl+Shift+Z", "Redo" },
 		{ "Right-click an asset", "Rename, duplicate or delete it" },
 		{ "", "Play" },
@@ -81,6 +83,11 @@ namespace {
 		{ "Middle or right drag", "Pan" },
 		{ "Wheel", "Zoom at the cursor" },
 		{ "Home", "Fit the frame" },
+		{ "", "Attacks" },
+		{ "+ on a card", "Add a follow-up, or drag it onto another card" },
+		{ "Right-click a card", "Make a variant or delete it" },
+		{ "Delete", "Remove the selected attack (over the map)" },
+		{ "Middle drag", "Pan the map" },
 		{ "", "UI Builder" },
 		{ "Delete", "Remove the selected element (over the hierarchy)" },
 		{ "Right-click", "Add inside or delete an element" },
@@ -101,6 +108,7 @@ EngineUI::EngineUI(GameManager& game)
     sceneEditor = std::make_unique<SceneEditor>(instance);
 	agentEditor = std::make_unique<SceneEditor>(instance, true);
 	enemyCompendium = std::make_unique<EnemyCompendium>(instance);
+	attackBuilder = std::make_unique<AttackBuilder>(instance);
 
     currentMode = EditorMode::SceneEditor;
     loadedAssets = LoadSceneList();
@@ -138,6 +146,7 @@ const char* ViewModeToString(EditorMode mode) {
 	case EditorMode::AgentEditor: return "Agent Editor Panels"; //Renamed with the rebuild so the new panels get docked
 	case EditorMode::EnemyCompendium: return "Enemy Compendium";
     case EditorMode::AnimatorEditor: return "Animator";
+	case EditorMode::AttackBuilder: return "Attack Builder";
     case EditorMode::UIBuilder: return "UI Builder";
     case EditorMode::GameView: return "Game View";
     }
@@ -160,12 +169,14 @@ std::vector<std::string> EngineUI::LoadSceneList() {
         if (entry.is_regular_file()) {
             std::string filename = entry.path().stem().string();
             //filter by extension code
-            if (entry.path().extension() == ".scene" || entry.path().extension() == ".agent" || entry.path().extension() == ".anim") {
+            const std::filesystem::path extension = entry.path().extension();
+            if (extension == SCENE_EXT || extension == AGENT_EXT || extension == ANIM_EXT || extension == ATTACK_EXT) {
                 sceneNames.push_back(filename);
             }
         }
     }
 
+	if (currentMode == EditorMode::AttackBuilder) attackBuilder->SetFiles(sceneNames);
     return sceneNames;
 }
 
@@ -196,6 +207,9 @@ void EngineUI::Render(Scene& topBarScene) {
     case EditorMode::AnimatorEditor:
         RenderAnimatorEditor(scene);
         break;
+	case EditorMode::AttackBuilder:
+		RenderAttackBuilder(scene);
+		break;
     case EditorMode::UIBuilder:
         RenderUIBuilder(scene);
         break;
@@ -258,6 +272,16 @@ void EngineUI::BuildDefaultLayout(ImGuiID dockID) {
         ImGui::DockBuilderDockWindow(AnimatorEditor::CanvasWindow, centre);
         break;
     }
+	case EditorMode::AttackBuilder: {
+		const ImGuiID left = Split(ImGuiDir_Left, 0.2f);
+		const ImGuiID right = Split(ImGuiDir_Right, 0.3f);
+		const ImGuiID bottom = Split(ImGuiDir_Down, 0.58f);
+		ImGui::DockBuilderDockWindow(AttackBuilder::ListWindow, left);
+		ImGui::DockBuilderDockWindow(AttackBuilder::InspectorWindow, right);
+		ImGui::DockBuilderDockWindow(AttackBuilder::MapWindow, bottom);
+		ImGui::DockBuilderDockWindow(AttackBuilder::PreviewWindow, centre);
+		break;
+	}
     case EditorMode::UIBuilder:
         ImGui::DockBuilderDockWindow(UIBuilderPanelWindow, Split(ImGuiDir_Right, 0.3f));
         break;
@@ -269,23 +293,27 @@ void EngineUI::BuildDefaultLayout(ImGuiID dockID) {
 
 bool EngineUI::CanUndo() const {
 	if (const SceneEditor* editor = ActiveSceneEditor()) return !gameManager.IsPlaying() && editor->CanUndo();
+	if (currentMode == EditorMode::AttackBuilder) return !gameManager.IsPlaying() && attackBuilder->CanUndo();
 	return currentMode == EditorMode::AnimatorEditor && animatorEditor->CanUndo();
 }
 
 bool EngineUI::CanRedo() const {
 	if (const SceneEditor* editor = ActiveSceneEditor()) return !gameManager.IsPlaying() && editor->CanRedo();
+	if (currentMode == EditorMode::AttackBuilder) return !gameManager.IsPlaying() && attackBuilder->CanRedo();
 	return currentMode == EditorMode::AnimatorEditor && animatorEditor->CanRedo();
 }
 
 void EngineUI::Undo(Scene& scene) {
 	if (!CanUndo()) return;
 	if (SceneEditor* editor = ActiveSceneEditor()) editor->Undo(scene);
+	else if (currentMode == EditorMode::AttackBuilder) attackBuilder->Undo();
 	else animatorEditor->Undo();
 }
 
 void EngineUI::Redo(Scene& scene) {
 	if (!CanRedo()) return;
 	if (SceneEditor* editor = ActiveSceneEditor()) editor->Redo(scene);
+	else if (currentMode == EditorMode::AttackBuilder) attackBuilder->Redo();
 	else animatorEditor->Redo();
 }
 
@@ -342,6 +370,7 @@ void EngineUI::SwitchMode(Scene& scene, EditorMode mode) {
     selectedAsset = "None";
 
     animatorEditor->Close();
+	attackBuilder->Close();
 
     scene.Clear();
 
@@ -358,6 +387,9 @@ void EngineUI::SwitchMode(Scene& scene, EditorMode mode) {
     case EditorMode::AnimatorEditor:
         scene.SetName("Animator");
         break;
+	case EditorMode::AttackBuilder:
+		scene.SetName("Attacks");
+		break;
     case EditorMode::UIBuilder:
         scene.SetName("UI Builder");
         selectedUIElement = nullptr;
@@ -393,6 +425,10 @@ void EngineUI::OpenAsset(Scene& scene, const std::string& asset) {
         animatorEditor->Open(fullPath);
         break;
     }
+	case EditorMode::AttackBuilder: {
+		if (!attackBuilder->Open(fullPath)) SetStatus("Could not open " + asset + " - see the Log", true);
+		break;
+	}
     case EditorMode::UIBuilder: {
         OpenCanvas(scene, gameManager.GetUIRegistry().Get(asset));
         break;
@@ -429,6 +465,8 @@ std::string EngineUI::GetPath(std::string fileName) {
         return std::string(AGENT_PATH) + fileName + AGENT_EXT;
     case EditorMode::AnimatorEditor:
         return std::string(ANIM_PATH) + fileName + ANIM_EXT;
+	case EditorMode::AttackBuilder:
+		return std::string(ATTACK_PATH) + fileName + ATTACK_EXT;
     default:
         return "";
     }
@@ -443,6 +481,7 @@ void EngineUI::MoveEditorCameraTo(Agent* agent) {
 bool EngineUI::HasOpenAsset() const {
 	switch (currentMode) {
 	case EditorMode::AnimatorEditor: return animatorEditor->HasSet();
+	case EditorMode::AttackBuilder: return attackBuilder->HasSet();
 	case EditorMode::UIBuilder: return editingCanvas != nullptr;
 	default: return !selectedAsset.empty() && selectedAsset != "None";
 	}
@@ -456,6 +495,7 @@ bool EngineUI::HasUnsavedChanges() {
 	case EditorMode::AgentEditor:
 	case EditorMode::EnemyCompendium: return ActiveSceneEditor()->IsDirty();
 	case EditorMode::AnimatorEditor: return animatorEditor->IsDirty();
+	case EditorMode::AttackBuilder: return attackBuilder->IsDirty();
 	default: return false;
 	}
 }
@@ -489,6 +529,9 @@ bool EngineUI::SaveCurrent(Scene& scene) {
 	}
 	case EditorMode::AnimatorEditor:
 		saved = animatorEditor->Save(savePath);
+		break;
+	case EditorMode::AttackBuilder:
+		saved = attackBuilder->Save(savePath);
 		break;
 	case EditorMode::UIBuilder:
 		//Every canvas goes back to its own .canvas file; new ones get CANVAS_PATH/<name>
@@ -751,6 +794,7 @@ const char* EngineUI::AssetFolder() const {
 	case EditorMode::AgentEditor:
 	case EditorMode::EnemyCompendium: return AGENT_PATH;
 	case EditorMode::AnimatorEditor: return ANIM_PATH;
+	case EditorMode::AttackBuilder: return ATTACK_PATH;
 	default: return "";
 	}
 }
@@ -898,13 +942,14 @@ void EngineUI::RenderTopBar(Scene& scene) {
         ImGui::EndDisabled();
 
         ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 3.0f);
-		//Enemies mode plays a test fight in place of the scene
-		const bool testFight = currentMode == EditorMode::EnemyCompendium;
+		//Enemies and Attacks modes play a test fight in place of the scene
+		const bool testFight = currentMode == EditorMode::EnemyCompendium || currentMode == EditorMode::AttackBuilder;
 		if (ShowsScene() || testFight) {
             ImGui::PushStyleColor(ImGuiCol_Button, playing ? ImVec4(0.65f, 0.2f, 0.2f, 1.0f) : ImVec4(0.2f, 0.5f, 0.25f, 1.0f));
 			ImGui::BeginDisabled(testFight && !playing && !HasOpenAsset());
             if (ImGui::Button(playing ? "Stop" : testFight ? "Test" : "Play")) {
                 if (playing) StopPlaying(scene);
+				else if (currentMode == EditorMode::AttackBuilder) attackBuilder->StartTest(gameManager);
                 else if (testFight) enemyCompendium->StartTest(gameManager);
                 else {
                     sceneEditor->ClearSelection(scene);
@@ -914,7 +959,7 @@ void EngineUI::RenderTopBar(Scene& scene) {
             }
 			ImGui::EndDisabled();
             ImGui::PopStyleColor();
-            if (testFight && !playing) ImGui::SetItemTooltip("Fight the open enemy, unsaved edits included - arena and count are in the Enemies panel");
+            if (testFight && !playing) ImGui::SetItemTooltip("Try what is open in a fight, unsaved edits included - the setup is in the panel on the left");
 
 			if (playing && !ShowsGameView() && gameManager.GetActiveScene().HasCamera()) {
                 ImGui::SameLine();
@@ -1023,6 +1068,9 @@ void EngineUI::RenderTopBar(Scene& scene) {
                 case EditorMode::AnimatorEditor:
                     sceneName = "Animator";
                     break;
+				case EditorMode::AttackBuilder:
+					sceneName = "Attacks";
+					break;
                 }
 
                 scene.Clear();
@@ -1045,6 +1093,9 @@ void EngineUI::RenderTopBar(Scene& scene) {
                 else if (currentMode == EditorMode::AnimatorEditor) {
                     animatorEditor->Create(GetPath(selectedAsset), selectedAsset);
                 }
+				else if (currentMode == EditorMode::AttackBuilder) {
+					attackBuilder->Create(GetPath(selectedAsset), selectedAsset);
+				}
 
                 assetNameBuffer[0] = '\0';
                 loadedAssets = LoadSceneList();
@@ -1078,6 +1129,22 @@ void EngineUI::RenderEnemyCompendium(Scene& scene) {
 	const std::string open = HasOpenAsset() ? selectedAsset : "";
 	const std::string picked = enemyCompendium->Render(scene, gameManager.IsPlaying(), open);
 	if (!picked.empty() && picked != open) Guarded([this, picked](Scene& editing) { OpenAsset(editing, picked); });
+}
+
+void EngineUI::RenderAttackBuilder(Scene& scene) {
+	const std::string open = HasOpenAsset() ? selectedAsset : "";
+	const AttackBuilder::Request request = attackBuilder->Render(scene, gameManager.IsPlaying(), open);
+	if (!request.openSet.empty() && request.openSet != open) {
+		Guarded([this, asset = request.openSet](Scene& editing) { OpenAsset(editing, asset); });
+	}
+	if (request.editPose.IsValid()) {
+		const std::string file = instance.delusiveLibrary.GetSourceFile(attackBuilder->GetAnimationSet());
+		Guarded([this, pose = request.editPose, asset = std::filesystem::path(file).stem().string()](Scene& editing) {
+			SwitchMode(editing, EditorMode::AnimatorEditor);
+			OpenAsset(editing, asset);
+			animatorEditor->SelectBranch(pose);
+		});
+	}
 }
 
 void EngineUI::LogButton(float right) {

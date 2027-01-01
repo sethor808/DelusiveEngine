@@ -28,6 +28,8 @@ public:
 	void SetPan(const glm::vec2& pan) { panOffset = pan; }
 	glm::vec2 GetPan() const { return panOffset; }
 	glm::vec2 GetCentre() const;
+	//Shows the centre this far off the middle of the screen (-1 to 1, y up), for when panels cover part of it
+	void SetScreenOffset(const glm::vec2& offset) { screenOffset = offset; }
 	//Half the visible area in world units at the current window size and zoom
 	glm::vec2 GetHalfExtents() const;
 
@@ -40,6 +42,7 @@ public:
 private:
 	float zoom = 1.0f;
 	glm::vec2 panOffset = glm::vec2(0.0f);
+	glm::vec2 screenOffset = glm::vec2(0.0f);
 	Agent* followTarget = nullptr;
 
 	//Follow settings, authored per scene

@@ -5,12 +5,10 @@
 #include <Delusive/Runtime/Agents/Agent.h>
 #include <Delusive/Runtime/Core/DelusiveLibrary.h>
 #include <Delusive/Runtime/Core/DelusiveRegistry.h>
+#include <Delusive/Runtime/Utils/PropertyDraw.h>
 #include <Delusive/Internal/Rendering/DelusiveRenderer.h>
 #include <imgui/imgui.h>
 #include <algorithm>
-#include <filesystem>
-#include <iomanip>
-#include <sstream>
 #include <Delusive/Runtime/Core/TickState.h>
 
 using namespace DelusiveAnimation;
@@ -64,14 +62,15 @@ bool AnimatorComponent::LinkSet(const UUID& newSetID) {
     return true;
 }
 
-void AnimatorComponent::PlayBranch(const UUID& branchID) {
+bool AnimatorComponent::PlayBranch(const UUID& branchID) {
     //By id, not name - names are labels and may repeat
     for (int i = 0; i < (int)set.branches.size(); ++i) {
         if (set.branches[i].id == branchID) {
             EnterBranch(i);
-            return;
+            return true;
         }
     }
+    return false;
 }
 
 void AnimatorComponent::EnterBranch(int index) {
@@ -292,33 +291,8 @@ void AnimatorComponent::DrawImGui() {
     ImGui::Separator();
 
     //Sets are listed from the library, so any indexed .anim can be linked
-    auto SetLabel = [this](const DelusiveParser::DataBlock& block) {
-        std::string setName = "Unnamed";
-        auto prop = block.properties.find("name");
-        if (prop != block.properties.end()) {
-            std::istringstream in(prop->second);
-            in >> std::quoted(setName);
-        }
-        std::string file = std::filesystem::path(instance.delusiveLibrary.GetSourceFile(block.id)).filename().string();
-        return setName + " (" + file + ")";
-    };
-
-    const DelusiveParser::DataBlock* linked = instance.delusiveLibrary.Find(setID);
-    std::string preview = linked ? SetLabel(*linked) : (setID.IsValid() ? "<missing set>" : "<none>");
-
-    if (ImGui::BeginCombo("Animation Set", preview.c_str())) {
-        if (ImGui::Selectable("<none>", !setID.IsValid())) {
-            LinkSet(UUID());
-        }
-        for (const DelusiveParser::DataBlock* block : instance.delusiveLibrary.List("AnimationSet")) {
-            ImGui::PushID(block);
-            if (ImGui::Selectable(SetLabel(*block).c_str(), block->id == setID)) {
-                LinkSet(block->id);
-            }
-            ImGui::PopID();
-        }
-        ImGui::EndCombo();
-    }
+    UUID picked = setID;
+    if (DrawBlockPicker("Animation Set", "AnimationSet", picked)) LinkSet(picked);
 
     if (setID.IsValid()) {
         ImGui::SameLine();

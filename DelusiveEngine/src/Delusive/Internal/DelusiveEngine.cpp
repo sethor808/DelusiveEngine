@@ -35,7 +35,7 @@ namespace {
     //mode with an asset open, and save one frame of its own window before quitting.
     //  DELUSIVE_DISPLAY      monitor name (or part of it) or index
     //  DELUSIVE_MAX_FPS      render cap for this run
-    //  DELUSIVE_EDITOR_MODE  scene, agent, enemies, animator, ui or game
+    //  DELUSIVE_EDITOR_MODE  scene, agent, enemies, animator, attacks, ui or game
     //  DELUSIVE_OPEN         asset name to open in that mode
     //  DELUSIVE_CAPTURE      .ppm path written on the last frame
     //  DELUSIVE_QUIT_AFTER   frames to run before quitting
@@ -113,7 +113,7 @@ namespace {
 
     //First run on a fresh clone - folders with no tracked files yet are missing
     void CreateAssetFolders() {
-        for (const char* folder : { SCENE_PATH, AGENT_PATH, ANIM_PATH, CANVAS_PATH, SPRITE_FOLDER, SOUND_FOLDER }) {
+        for (const char* folder : { SCENE_PATH, AGENT_PATH, ANIM_PATH, ATTACK_PATH, CANVAS_PATH, SPRITE_FOLDER, SOUND_FOLDER }) {
             std::error_code ec;
             std::filesystem::create_directories(folder, ec);
             if (ec) std::cerr << "[DelusiveEngine] Failed to create " << folder << ": " << ec.message() << "\n";
@@ -125,6 +125,7 @@ namespace {
         if (name == "agent")    { mode = EditorMode::AgentEditor; return true; }
         if (name == "enemies")  { mode = EditorMode::EnemyCompendium; return true; }
         if (name == "animator") { mode = EditorMode::AnimatorEditor; return true; }
+		if (name == "attacks")  { mode = EditorMode::AttackBuilder; return true; }
         if (name == "ui")       { mode = EditorMode::UIBuilder; return true; }
 		if (name == "game")     { mode = EditorMode::GameView; return true; }
         return false;

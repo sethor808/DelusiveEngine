@@ -370,6 +370,25 @@ bool EnemyScript::SetFlag(const std::string& flag, bool value) {
 
 #pragma region Combat
 
+bool EnemyScript::StartAttack(const std::string& name) {
+	EnemyAgent* enemy = GetEnemy();
+	return enemy && enemy->GetAttacks().Start(name);
+}
+
+void EnemyScript::FollowUp(DelusiveAttacks::Press press) {
+	EnemyAgent* enemy = GetEnemy();
+	if (enemy && enemy->GetAttacks().IsAttacking()) enemy->GetAttacks().Buffer(press);
+}
+
+bool EnemyScript::IsAttacking() const {
+	EnemyAgent* enemy = GetEnemy();
+	return enemy && enemy->GetAttacks().IsAttacking();
+}
+
+void EnemyScript::StopAttack() {
+	if (EnemyAgent* enemy = GetEnemy()) enemy->GetAttacks().End();
+}
+
 void EnemyScript::HitAround(float radius, int damage) {
 	if (owner) owner->HitAround(radius, damage);
 }

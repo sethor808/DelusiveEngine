@@ -28,6 +28,9 @@ public:
     bool HasSet() const { return set != nullptr; }
     bool IsDirty() const { return setDirty || characterDirty; }
 
+    //Shows a branch, e.g. one opened from the Attacks mode
+    void SelectBranch(const UUID&);
+
     void Render();
     //The top bar's Undo/Redo and their shortcuts land here
     void Undo();

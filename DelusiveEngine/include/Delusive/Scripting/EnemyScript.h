@@ -1,4 +1,5 @@
 #pragma once
+#include <Delusive/Runtime/Combat/AttackSet.h>
 #include <Delusive/Scripting/BehaviourScript.h>
 #include <cstdint>
 #include <string>
@@ -88,6 +89,13 @@ protected:
 	bool Pose(const std::string& branch);
 	bool Trigger(const std::string& flag);
 	bool SetFlag(const std::string& flag, bool value);
+
+	//Attacks from the enemy's attack set: its pose, hitboxes, damage and timing in one call.
+	//FollowUp presses on along the chain, as a player would
+	bool StartAttack(const std::string& name);
+	void FollowUp(DelusiveAttacks::Press = DelusiveAttacks::Press::Light);
+	bool IsAttacking() const;
+	void StopAttack();
 
 	//Combat
 	void HitAround(float radius, int damage);

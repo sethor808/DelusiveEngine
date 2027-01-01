@@ -1,6 +1,7 @@
 #pragma once
 #include <Delusive/Runtime/Agents/Agent.h>
 #include <Delusive/Runtime/Utils/DelusiveUtils.h>
+#include <Delusive/Runtime/Combat/AttackRunner.h>
 #include <Delusive/Runtime/Player/PlayerStats.h>
 #include <Delusive/Runtime/Player/PlayerInputState.h>
 #include <Delusive/Runtime/Talismans/Talisman.h> //Owned by unique_ptr, so it must be complete
@@ -20,6 +21,7 @@ public:
 	void HandleInput(const PlayerInputState&);
 	std::string GetType() const override;
 	void RegisterProperties() override;
+	void DrawPropertiesImGui() override;
 
 	void ApplyKnockback(const glm::vec2&, float);
 
@@ -37,6 +39,8 @@ public:
 	const PlayerStats& GetStats() const { return modified; }
 	//Base stats plus talisman hooks; call whenever the stack changes
 	void RecalculateStats();
+
+	AttackRunner& GetAttacks() { return attacks; }
 
 	//InventoryAccess
 	//Full HP copies of the equipped talismans
@@ -69,15 +73,8 @@ private:
 	float swapCooldown = 0.12f;
 	float swapLockTimer = 0.0f;
 
-	//Light attack chain: each step plays its animator branch, whose frame hitboxes land the hit,
-	//then holds; a press buffered by the hold's end chains on, otherwise recovery plays out.
-	//The last step lingers, which is where a weapon swap or dodge cancels in
-	std::vector<std::string> lightChainBranches;
-	int chainStep = -1;
-	float attackTimer = 0.0f;
-	float attackBufferTimer = 0.0f;
-	//Branch to return to when the chain ends
-	std::string idleBranch;
+	//Light and heavy chains, from the attack set made in the Attacks tab
+	AttackRunner attacks;
 
 	//For input control tracking
 	PlayerInputState prevInput;
@@ -93,9 +90,4 @@ private:
 	void HandleDodge(float);
 	void HandleMovement(const glm::vec2& moveDir, float deltaTime);
 	void SwapWeapon(int);
-	void StartAttackStep(int);
-	void UpdateAttack(float);
-	void EndAttack();
-	//Past the hold, so dodges and swaps may cancel the rest
-	bool IsAttackRecovering() const;
 };

@@ -183,7 +183,7 @@ public:
     //Moves a component earlier (negative) or later in the list
     void MoveComponent(Component*, int delta);
     //Just the agent's own fields - the scene inspector draws components itself
-    void DrawPropertiesImGui();
+    virtual void DrawPropertiesImGui();
 
     //Data
     void SetName(const std::string& n) { name = n; }

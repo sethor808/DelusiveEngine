@@ -5,38 +5,17 @@
 #include <Delusive/Runtime/Scene/Scene.h>
 #include <Delusive/Runtime/Core/DelusiveFactory.h>
 #include <Delusive/Runtime/Core/DelusiveRegistry.h>
-#include <Delusive/Runtime/Components/AnimatorComponent.h>
 #include <iostream>
 #include <cmath>
 #include <Delusive/Runtime/Collision/HitData.h>
 #include <Delusive/Runtime/Core/TickState.h>
 
-namespace {
-	struct ChainStep {
-		float hold;
-		float recovery;
-		int damage;
-		float hitStop;
-	};
-
-	//Seconds. Lights never wind up; a chunky attack gets one from hitbox-free frames in its
-	//branch. The third hit lingers so a weapon swap has room to cancel it
-	constexpr ChainStep LIGHT_CHAIN[] = {
-		{ 0.12f, 0.15f, 1, 0.05f },
-		{ 0.12f, 0.15f, 1, 0.05f },
-		{ 0.15f, 0.45f, 2, 0.1f },
-	};
-	constexpr int LIGHT_CHAIN_LENGTH = 3;
-	constexpr float ATTACK_BUFFER = 0.2f;
-}
-
 PlayerAgent::PlayerAgent(DelusiveInstance& instance)
-    : Agent(instance)
+    : Agent(instance), attacks(*this, instance)
 {
     SetName("New PlayerAgent");
 	SetScale({1.0f, 1.0f});
 	velocity = { 0.0f, 0.0f };
-	lightChainBranches = { "guy1", "guy2", "guy3" };
 
 	int numTalismans = 5; // Experimental control variable
     for (int i = 0; i < numTalismans; ++i) {
@@ -61,7 +40,12 @@ void PlayerAgent::RegisterProperties() {
 	Agent::RegisterProperties();
 	registry->Register("weaponSlots", &weaponSlots);
 	registry->Register("swapCooldown", &swapCooldown);
-	registry->Register("lightChainBranches", &lightChainBranches);
+	attacks.RegisterProperties(*registry);
+}
+
+void PlayerAgent::DrawPropertiesImGui() {
+	Agent::DrawPropertiesImGui();
+	attacks.DrawImGui();
 }
 
 void PlayerAgent::HandleInput(const PlayerInputState& input) {
@@ -70,7 +54,8 @@ void PlayerAgent::HandleInput(const PlayerInputState& input) {
         dodgeDir = input.moveDir;
     }
 
-	if (input.lightAttackPressed) attackBufferTimer = ATTACK_BUFFER;
+	if (input.lightAttackPressed) attacks.Buffer(DelusiveAttacks::Press::Light);
+	if (input.heavyAttackPressed) attacks.Buffer(DelusiveAttacks::Press::Heavy);
 
 	//Ticks during the lock are dropped, not queued, so a fast flick can't slide past a slot
 	if (input.swapDir != 0 && swapLockTimer <= 0.0f) {
@@ -93,10 +78,6 @@ void PlayerAgent::Update(float deltaTime) {
 		invulTimer -= deltaTime;
 	}
 
-	if (attackBufferTimer > 0.0f) {
-		attackBufferTimer -= deltaTime;
-	}
-
     // Input lock countdown
     if (inputLockTimer > 0.0f) {
         inputLockTimer -= deltaTime;
@@ -104,7 +85,7 @@ void PlayerAgent::Update(float deltaTime) {
 
     // Input buffers
     // TODO: Streamline this to its own code
-	const bool attackLocked = chainStep >= 0 && !IsAttackRecovering();
+	const bool attackLocked = attacks.IsAttacking() && !attacks.IsRecovering();
 	if (!dodging && dodgeBufferTimer > 0.0f && inputLockTimer <= 0.0f && !attackLocked) {
         if (glm::length(dodgeDir) > 0.0f) {
             StartDodge(glm::normalize(dodgeDir));
@@ -113,23 +94,18 @@ void PlayerAgent::Update(float deltaTime) {
     }
 
 	//Faces the way it moves; the sprite and every collider mirror with the scale
-	if (chainStep < 0 && prevInput.moveDir.x != 0.0f) {
+	if (!attacks.IsAttacking() && prevInput.moveDir.x != 0.0f) {
 		transform.scale.x = std::copysign(std::abs(transform.scale.x), prevInput.moveDir.x);
 	}
 
-	if (chainStep >= 0) {
-		UpdateAttack(deltaTime);
-	}
-	else if (!dodging && attackBufferTimer > 0.0f && inputLockTimer <= 0.0f) {
-		StartAttackStep(0);
-	}
+	attacks.Update(prevInput.moveDir.x, !dodging && inputLockTimer <= 0.0f);
 
     if (dodging) {
         HandleDodge(deltaTime);
     }
     else {
 		//Attacks root the player in place
-		HandleMovement(chainStep >= 0 ? glm::vec2(0.0f) : prevInput.moveDir, deltaTime);
+		HandleMovement(attacks.IsAttacking() ? glm::vec2(0.0f) : prevInput.moveDir, deltaTime);
     }
 
     //std::cout << "[PlayerAgent] Current Position: " << transform.position.x << ", " << transform.position.y << std::endl;
@@ -168,52 +144,12 @@ void PlayerAgent::SwapWeapon(int dir) {
 
 	weaponIndex = (weaponIndex + dir + weaponSlots) % weaponSlots;
 	swapLockTimer = swapCooldown;
-	if (IsAttackRecovering()) EndAttack();
+	if (attacks.IsRecovering()) attacks.End();
 	std::cout << "[PlayerAgent] Weapon slot " << weaponIndex << std::endl; //TODO: Equip the slot's weapon once weapons exist
 }
 
-void PlayerAgent::StartAttackStep(int step) {
-	AnimatorComponent* animator = GetComponentOfType<AnimatorComponent>();
-	if (animator && chainStep < 0) idleBranch = animator->GetBranchName();
-
-	chainStep = step;
-	attackTimer = 0.0f;
-	attackBufferTimer = 0.0f;
-
-	//The branch's frames carry the hitboxes, so the hit comes out with the first one
-	if (!animator) return;
-	if (step >= static_cast<int>(lightChainBranches.size()) || !animator->PlayBranch(lightChainBranches[step])) {
-		std::cerr << "[PlayerAgent] Animation set has no light chain branch " << step + 1 << std::endl;
-	}
-}
-
-void PlayerAgent::UpdateAttack(float deltaTime) {
-	const ChainStep& step = LIGHT_CHAIN[chainStep];
-	attackTimer += deltaTime;
-	if (!IsAttackRecovering()) return;
-
-	if (attackBufferTimer > 0.0f && chainStep + 1 < LIGHT_CHAIN_LENGTH) {
-		StartAttackStep(chainStep + 1);
-	}
-	else if (attackTimer >= step.hold + step.recovery) {
-		EndAttack();
-	}
-}
-
-void PlayerAgent::EndAttack() {
-	if (chainStep < 0) return;
-	chainStep = -1;
-
-	AnimatorComponent* animator = GetComponentOfType<AnimatorComponent>();
-	if (animator && !idleBranch.empty()) animator->PlayBranch(idleBranch);
-}
-
-bool PlayerAgent::IsAttackRecovering() const {
-	return chainStep >= 0 && attackTimer >= LIGHT_CHAIN[chainStep].hold;
-}
-
 void PlayerAgent::StartDodge(const glm::vec2& dir) {
-	EndAttack();
+	attacks.End();
     dodging = true;
     dodgeTimer = modified.dodgeDuration;
 
@@ -261,10 +197,7 @@ void PlayerAgent::LandHitEvent(const HitData& hit) {
 }
 
 void PlayerAgent::ModifyOutgoingHit(HitData& hit) const {
-	if (chainStep >= 0) {
-		hit.damage = LIGHT_CHAIN[chainStep].damage;
-		hit.hitStop = LIGHT_CHAIN[chainStep].hitStop;
-	}
+	attacks.ModifyHit(hit);
 	hit.damage = static_cast<int>(std::lround(hit.damage * modified.damageMultiplier));
 }
 
@@ -335,9 +268,7 @@ void PlayerAgent::SyncTick(TickState& state) {
 	state.Sync(invulTimer);
 	state.Sync(weaponIndex);
 	state.Sync(swapLockTimer);
-	state.Sync(chainStep);
-	state.Sync(attackTimer);
-	state.Sync(attackBufferTimer);
+	attacks.SyncTick(state);
 	//Last, since the equip screen can swap the loadout mid-play
 	if (!state.SyncCount(talismans.size())) return;
 	for (auto& talisman : talismans) talisman->SyncTick(state);

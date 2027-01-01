@@ -15,6 +15,7 @@ enum class EditorMode {
 	AgentEditor,
 	EnemyCompendium,
 	AnimatorEditor,
+	AttackBuilder,
 	UIBuilder,
 	GameView
 };
@@ -31,6 +32,7 @@ struct FrameStats {
 class AnimatorEditor;
 class SceneEditor;
 class EnemyCompendium;
+class AttackBuilder;
 class EditorLog;
 class UICanvas;
 class UIElement;
@@ -53,6 +55,7 @@ public:
 	void RenderAgentEditor(Scene& scene);
 	void RenderEnemyCompendium(Scene& scene);
 	void RenderAnimatorEditor(Scene& scene);
+	void RenderAttackBuilder(Scene& scene);
 	void RenderUIBuilder(Scene& scene);
 
     void LinkEditorCamera(CameraAgent* cam);
@@ -121,6 +124,9 @@ private:
 
 	//Animator mode lives in its own class
 	std::unique_ptr<AnimatorEditor> animatorEditor;
+
+	//Attacks mode: combo maps for weapons and enemies
+	std::unique_ptr<AttackBuilder> attackBuilder;
 
 	//UI builder specifics - the scene holds a preview player and a UIManager showing the canvas
 	UICanvas* editingCanvas = nullptr;

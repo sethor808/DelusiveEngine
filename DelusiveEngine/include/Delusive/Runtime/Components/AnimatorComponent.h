@@ -32,9 +32,9 @@ public:
 
     //Rebuilds the set from the library, which is also how saved .anim edits show up
     bool LinkSet(const UUID& setID);
-    //False when the set has no branch by that name
+    //False when the set has no such branch
     bool PlayBranch(const std::string&);
-    void PlayBranch(const UUID&);
+    bool PlayBranch(const UUID&);
     void ApplyFrame();
 
     //Gameplay drives branches through flags; the animator never reads input itself.

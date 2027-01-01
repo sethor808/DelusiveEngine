@@ -44,5 +44,6 @@ Register tuning fields in `RegisterProperties` so they show in the Inspector, an
 | Bursts | `Dash(direction, distance, seconds)`, `Lunge(distance, seconds)` (at the target), `IsDashing()`. Fast start easing out, ends early at a wall, other movement waits for it, `Stop()` cancels |
 | States | `SetState(s)`, `GetState()`, `StateStarted()` (first tick in a state), `InStateFor(seconds)`, `GetStateTime()` |
 | Animation | `Pose(branch)`, `Trigger(flag)`, `SetFlag(flag, value)` - hitboxes come from the animation's frames |
+| Attacks | `StartAttack(name)` plays an attack from the enemy's attack set: pose, hitboxes, damage and timing. `FollowUp(press)` carries on along the chain, `IsAttacking()`, `StopAttack()`. Make the set in the **Attacks** tab, see [AttackBuilder.md](AttackBuilder.md) |
 | Combat | `HitAround(radius, damage)`, `Spawn(agentFile, position)` (aimed at the target), `Die()` |
 | Hooks | override `OnHit(const HitData&)` and `OnDeath()` |

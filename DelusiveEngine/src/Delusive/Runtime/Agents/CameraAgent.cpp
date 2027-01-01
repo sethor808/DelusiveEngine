@@ -167,7 +167,7 @@ glm::mat4 CameraAgent::GetViewProjection(int width, int height) const {
 	float halfHeightUnits = height / (2.0f * pixelsPerUnit);
 
 	//Whole screen pixels keep sprites from shimmering while the view moves
-	glm::vec2 centre = GetCentre();
+	glm::vec2 centre = GetCentre() - screenOffset * glm::vec2(halfWidthUnits, halfHeightUnits);
 	if (pixelSnap) centre = glm::round(centre * pixelsPerUnit) / pixelsPerUnit;
 
 	return glm::ortho(
