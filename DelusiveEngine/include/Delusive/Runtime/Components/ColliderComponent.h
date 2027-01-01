@@ -56,6 +56,8 @@ public:
 	void HandleMouse(const glm::vec2&, bool) override;
 
 	virtual void OnCollision(ColliderComponent* other) = 0;
+	//Hitboxes count up once per attack; physics treats each count as a new contact
+	virtual int GetStrike() const { return 0; }
 
 	//Editor handles in world space, built from the same shape that collides and draws
 	struct Handle {
@@ -63,7 +65,7 @@ public:
 		glm::vec2 position;
 	};
 	std::vector<Handle> GetHandles() const;
-	bool IsDraggingHandle() const { return activeHandle != ColliderHandleType::None; }
+	bool IsDraggingHandle() const override { return activeHandle != ColliderHandleType::None; }
 	//World size of a drawn handle; the mouse grabs within half of it
 	static constexpr float HandleSize = 12.0f / DELUSIVE_PIXEL_SCALE;
 

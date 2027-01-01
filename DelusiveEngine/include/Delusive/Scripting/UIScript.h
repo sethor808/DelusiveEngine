@@ -43,5 +43,6 @@ public:
 protected:
     UUID id;
     UIScriptContainer* rootElement = nullptr;
+	std::string scriptName;
     std::unique_ptr<PropertyRegistry> registry;
 };

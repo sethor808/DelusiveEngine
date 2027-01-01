@@ -47,11 +47,7 @@ void UILabel::Update(float deltaTime) {
 void UILabel::Draw(const glm::mat4& projection) {
 	if (!enabled) return;
 
-	fontData.DrawText(text, position, color, projection);
+	DrawText(fontData, text, glm::vec2(0.0f), color, projection);
 
 	UIElement::Draw(projection);
-}
-
-const std::string UILabel::GetType() const {
-	return "UILabel";
 }

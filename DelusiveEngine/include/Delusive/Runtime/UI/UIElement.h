@@ -10,9 +10,11 @@
 #include <Delusive/Runtime/Player/PlayerInputState.h>
 #include <imgui/imgui.h>
 #include <Delusive/Runtime/Core/UUID.h>
+#include <Delusive/Runtime/UI/DelusiveUI.h>
 
 class PropertyRegistry;
 class UICanvas;
+struct DelusiveFont;
 
 class UIElement {
 public:
@@ -28,13 +30,16 @@ public:
 	virtual void RegisterProperties();
 	//Save then load in memory, see DelusiveClone
 	std::unique_ptr<UIElement> Clone() const;
-	virtual const std::string GetType() const = 0;
+	virtual const char* GetType() const = 0;
 
 	virtual ~UIElement();
 
 	virtual void LinkCanvas(UICanvas* canvas);
     virtual bool SupportsClick() const { return false; }
     virtual void SetOnClick(std::function<void()>) {}
+	//Gamepad menu navigation: a focused element shows it and confirm clicks it
+	virtual void Click() {}
+	virtual void SetFocused(bool) {}
 
 	virtual void Update(float deltaTime) {
 		for (auto& child : children) {
@@ -78,6 +83,8 @@ public:
 	}
 
 	std::vector<UIElement*> GetChildren();
+	bool RemoveChild(UIElement*);
+
     void ClearChildren() { children.clear(); }
 	
 	UUID GetID() const { return id; }
@@ -90,8 +97,8 @@ public:
 	void CollectOwned(std::vector<DelusiveParser::DataBlock>& out) const;
 	//Emits this element, its owned objects and its children, flat
 	void CollectBlocks(std::vector<DelusiveParser::DataBlock>& out) const;
-	//False when children are rebuilt at runtime (repeat containers) and must not be saved
-	virtual bool SavesChildren() const { return true; }
+	//Children saved and shown in the editor, from the front - the rest are built at runtime
+	virtual size_t SavedChildCount() const { return children.size(); }
 
 	void SetName(const std::string& _name) { name = _name; }
 	void SetEnabled(bool _enabled) { enabled = _enabled; }
@@ -102,9 +109,28 @@ public:
 	const std::string& GetName() const { return name; }
 	const glm::vec2& GetPosition() const { return position; }
 	void SetPosition(const glm::vec2& pos) { position = pos; }
-	
+	//Shifts this element and its whole subtree
+	virtual void Move(const glm::vec2& delta);
+
+	//Anchoring: -1 to 1 per axis, the screen edge the element sticks to when the screen is wider
+	//or taller than the reference one. Children without their own anchor follow their parent.
+	const glm::vec2& GetAnchor() const { return anchor; }
+	void SetAnchor(const glm::vec2& _anchor) { anchor = _anchor; }
+	void Layout(const glm::vec2& margin, const glm::vec2& parentOffset);
+	const glm::vec2& GetLayoutOffset() const { return layoutOffset; }
+	//Where the element shows on the current screen
+	glm::vec2 GetScreenPosition() const { return position + layoutOffset; }
+
 	virtual void DrawImGui();
 protected:
+	//Inspector sections, so a subclass can change one without redrawing the rest
+	virtual void DrawChildrenImGui();
+	void DrawAnchorImGui();
+
+	//Shared drawing: a quad centred on the screen position, and text on top of what came before
+	void SubmitQuad(unsigned int textureID, const glm::vec4& color) const;
+	void DrawText(DelusiveFont&, const std::string&, const glm::vec2& offset, const glm::vec4& color, const glm::mat4& projection) const;
+
 	UUID id;
 	UICanvas* parentCanvas = nullptr; //Shallow copy
 	DelusiveInstance& instance;
@@ -113,5 +139,8 @@ protected:
 	bool enabled = true;
 	glm::vec2 position = { 0,0 };
 	glm::vec2 size = { 1,1 };
+	glm::vec2 anchor = { 0.0f, 0.0f };
+	//Runtime only, from the last Layout
+	glm::vec2 layoutOffset = { 0.0f, 0.0f };
 	std::vector<std::unique_ptr<UIElement>> children;
 };

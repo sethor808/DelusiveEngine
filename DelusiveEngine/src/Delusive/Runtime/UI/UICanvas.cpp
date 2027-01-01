@@ -8,6 +8,7 @@
 #include <Delusive/Runtime/Core/DelusiveLibrary.h>
 #include <Delusive/Runtime/Utils/DelusiveMacros.h>
 #include <imgui/imgui.h>
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -26,6 +27,7 @@ void UICanvas::RegisterProperties()
     registry->category = "UICanvas";
 	registry->Register("id", &id);
 	registry->Register("name", &name);
+	registry->Register("capturesInput", &capturesInput);
 }
 
 #pragma region File IO
@@ -140,8 +142,17 @@ ScriptManager& UICanvas::GetScriptManager() const {
     throw std::runtime_error("UICanvas::GetScriptManager() - UIManager is null");
 }
 
+//Anchors follow the screen, so they are placed again before anything reads positions
+void UICanvas::Layout() {
+	const glm::vec2 margin = instance.renderer.GetUIMargin();
+	for (auto& element : elements) {
+		element->Layout(margin, glm::vec2(0.0f));
+	}
+}
+
 void UICanvas::Update(float deltaTime) {
 	if (!active) return;
+	Layout();
 	for (auto& element : elements) {
 		element->Update(deltaTime);
 	}
@@ -149,6 +160,7 @@ void UICanvas::Update(float deltaTime) {
 
 void UICanvas::Draw(const glm::mat4& projection) {
 	//if (!active) return;
+	Layout();
 	for (auto& element : elements) {
 		element->Draw(projection);
 	}
@@ -156,6 +168,7 @@ void UICanvas::Draw(const glm::mat4& projection) {
 
 void UICanvas::HandleMouse(const glm::vec2& pos, bool down) {
 	if (!active) return;
+	Layout();
 	for (auto& element : elements) {
 		element->HandleMouse(pos, down);
 	}
@@ -188,6 +201,15 @@ void UICanvas::AddElement(std::unique_ptr<UIElement> element) {
 	elements.push_back(std::move(element));
 }
 
+bool UICanvas::RemoveElement(UIElement* target) {
+	auto found = std::find_if(elements.begin(), elements.end(),
+		[target](const std::unique_ptr<UIElement>& element) { return element.get() == target; });
+	if (found == elements.end()) return false;
+
+	elements.erase(found);
+	return true;
+}
+
 PlayerAgent* UICanvas::FetchPlayer() const {
 	return uiManager ? uiManager->FetchPlayer() : nullptr;
 }
@@ -208,7 +230,7 @@ void UICanvas::DrawImGui() {
             "##element",
             ImGuiTreeNodeFlags_DefaultOpen,
             "[%s] %s",
-            element->GetType().c_str(),
+            element->GetType(),
             element->GetName().c_str()
         );
 

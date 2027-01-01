@@ -27,6 +27,7 @@ public:
     void SetTarget(Agent*);
 
     void Update(float) override;
+    void SyncTick(TickState&) override;
     void DrawImGui() override;
 
     BehaviourScript* GetScript() const;

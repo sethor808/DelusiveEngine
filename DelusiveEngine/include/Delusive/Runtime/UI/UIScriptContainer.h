@@ -21,8 +21,12 @@ public:
     UIScript* GetScript() const { return script.get(); }
     void Update(float) override;
 
-	const std::string GetType() const { return "UIScriptContainer"; }
+	const char* GetType() const override { return "UIScriptContainer"; }
     void DrawImGui() override;
+	//The script builds its children each run, so none are saved
+	size_t SavedChildCount() const override { return 0; }
 private:
     DelusiveObject<UIScript> script;
+
+	void DrawChildrenImGui() override;
 };

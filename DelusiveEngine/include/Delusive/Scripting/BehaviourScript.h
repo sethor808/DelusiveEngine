@@ -8,6 +8,8 @@
 
 class Agent;
 class PropertyRegistry;
+class TickState;
+struct HitData;
 
 class BehaviourScript {
 public:
@@ -21,8 +23,14 @@ public:
 
     void DrawImGui();
 	virtual void Update(float deltaTime);
+	//Dev rewind: saves or restores the live state a tick changes
+	virtual void SyncTick(TickState&);
     virtual std::string GetType() const = 0;
     virtual void RelocateReferences();
+
+	//Called by the owner when it takes a hit, and once when that hit kills it
+	virtual void OnHit(const HitData&) {}
+	virtual void OnDeath() {}
 
 	//Identity handles
 	UUID GetID() const { return id; }

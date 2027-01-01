@@ -70,6 +70,7 @@ void DelusiveLibrary::LoadAll() {
     LoadDirectory(SCENE_PATH, SCENE_EXT);
     LoadDirectory(AGENT_PATH, AGENT_EXT);
     LoadDirectory(ANIM_PATH, ANIM_EXT);
+    LoadDirectory(ATTACK_PATH, ATTACK_EXT);
     LoadDirectory(CANVAS_PATH, CANVAS_EXT);
 }
 

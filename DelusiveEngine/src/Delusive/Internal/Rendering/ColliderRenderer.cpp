@@ -56,19 +56,18 @@ void ColliderRenderer::Draw(const ColliderComponent& collider, const glm::mat4& 
 
     shader->Use();
 
-    GLint colorLoc = glGetUniformLocation(shader->GetID(), "color");
     switch (collider.GetColliderType()) {
     case ColliderType::Solid:
-        glUniform4f(colorLoc, 1.0f, 0.0f, 0.0f, 1.0f); // Red
+        shader->SetVec4("color", { 1.0f, 0.0f, 0.0f, 1.0f }); // Red
         break;
     case ColliderType::Hitbox:
-        glUniform4f(colorLoc, 1.0f, 0.0f, 1.0f, 1.0f); // Magenta
+        shader->SetVec4("color", { 1.0f, 0.0f, 1.0f, 1.0f }); // Magenta
         break;
     case ColliderType::Hurtbox:
-        glUniform4f(colorLoc, 0.0f, 0.5f, 1.0f, 1.0f); // Blue-ish
+        shader->SetVec4("color", { 0.0f, 0.5f, 1.0f, 1.0f }); // Blue-ish
         break;
     case ColliderType::Trigger:
-        glUniform4f(colorLoc, 1.0f, 1.0f, 0.0f, 1.0f); // Yellow
+        shader->SetVec4("color", { 1.0f, 1.0f, 0.0f, 1.0f }); // Yellow
         break;
     }
 
@@ -134,6 +133,12 @@ void ColliderRenderer::DrawPoints(const glm::vec2* points, std::size_t count, GL
 	glDrawArrays(mode, 0, static_cast<GLsizei>(count));
 }
 
+void ColliderRenderer::DrawLines(const std::vector<glm::vec2>& points, GLenum mode, const glm::vec4& color, const glm::mat4& projection) const {
+	shader->Use();
+	shader->SetVec4("color", color);
+	DrawPoints(points.data(), points.size(), mode, projection);
+}
+
 void ColliderRenderer::DrawHandle(const glm::vec2& center, const glm::mat4& projection) const {
     shader->Use();
     glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(center, 0.0f));
@@ -142,9 +147,7 @@ void ColliderRenderer::DrawHandle(const glm::vec2& center, const glm::mat4& proj
     shader->SetMat4("model", glm::value_ptr(model));
     shader->SetMat4("projection", glm::value_ptr(projection));
 
-    GLint colorLoc = glGetUniformLocation(shader->GetID(), "color");
-    if (colorLoc != -1)
-        glUniform4f(colorLoc, 1.0f, 1.0f, 0.0f, 1.0f);
+    shader->SetVec4("color", { 1.0f, 1.0f, 0.0f, 1.0f });
 
     glBindVertexArray(VAO);
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4);

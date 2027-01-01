@@ -11,6 +11,7 @@ public:
 	void Heal(int heal);
 
 	void Update(float) override;
+	void SyncTick(TickState&) override;
 	const char* GetType() const override {
 		return "StatsComponent";
 	}

@@ -1,6 +1,7 @@
 #pragma once
 #include <Delusive/Runtime/Agents/Agent.h>
 #include <Delusive/Runtime/Utils/DelusiveUtils.h>
+#include <Delusive/Runtime/Combat/AttackRunner.h>
 #include <Delusive/Runtime/Player/PlayerStats.h>
 #include <Delusive/Runtime/Player/PlayerInputState.h>
 #include <Delusive/Runtime/Talismans/Talisman.h> //Owned by unique_ptr, so it must be complete
@@ -16,21 +17,30 @@ public:
     void LinkScene(Scene* scene) override;
 
 	void Update(float deltaTime) override;
+	void SyncTick(TickState&) override;
 	void HandleInput(const PlayerInputState&);
 	std::string GetType() const override;
 	void RegisterProperties() override;
+	void DrawPropertiesImGui() override;
 
 	void ApplyKnockback(const glm::vec2&, float);
 
-	void HitEvent(const HitData&) override;
+	bool HitEvent(const HitData&) override;
 	void LandHitEvent(const HitData&) override;
+	void ModifyOutgoingHit(HitData&) const override;
+	float GetHitboxScale() const override { return modified.hitboxScale; }
 	const std::vector<std::unique_ptr<Talisman>>& GetTalismans() { return talismans; }
 	//First unbroken talisman: the one the next hit damages
 	Talisman* GetActiveTalisman() const;
 
+	//Keeps the longer of the current and new window
 	void TriggerInvul(float);
+	bool IsInvulnerable() const { return invulTimer > 0.0f; }
+	const PlayerStats& GetStats() const { return modified; }
 	//Base stats plus talisman hooks; call whenever the stack changes
 	void RecalculateStats();
+
+	AttackRunner& GetAttacks() { return attacks; }
 
 	//InventoryAccess
 	//Full HP copies of the equipped talismans
@@ -63,6 +73,9 @@ private:
 	float swapCooldown = 0.12f;
 	float swapLockTimer = 0.0f;
 
+	//Light and heavy chains, from the attack set made in the Attacks tab
+	AttackRunner attacks;
+
 	//For input control tracking
 	PlayerInputState prevInput;
 
@@ -75,6 +88,6 @@ private:
 	//Player Control Functions
 	void StartDodge(const glm::vec2&);
 	void HandleDodge(float);
-	void HandleMovement(float deltaTime);
+	void HandleMovement(const glm::vec2& moveDir, float deltaTime);
 	void SwapWeapon(int);
 };

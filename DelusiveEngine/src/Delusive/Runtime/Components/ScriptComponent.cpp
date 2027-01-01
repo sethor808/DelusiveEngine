@@ -4,6 +4,7 @@
 #include <Delusive/Runtime/Core/DelusiveData.h>
 #include <Delusive/Scripting/BehaviourScript.h>
 #include <iostream>
+#include <Delusive/Runtime/Core/TickState.h>
 
 ScriptComponent::ScriptComponent(DelusiveInstance& instance)
 	: Component(instance)
@@ -66,4 +67,10 @@ void ScriptComponent::DrawImGui() {
         AttachScript();
     }
     */
+}
+
+void ScriptComponent::SyncTick(TickState& state) {
+	Component::SyncTick(state);
+	state.Sync(target);
+	if (BehaviourScript* behaviour = GetScript()) behaviour->SyncTick(state);
 }

@@ -6,10 +6,12 @@
 #include <Delusive/Runtime/Core/DelusiveFactory.h>
 #include <Delusive/Runtime/Core/DelusiveRegistry.h>
 #include <iostream>
+#include <cmath>
 #include <Delusive/Runtime/Collision/HitData.h>
+#include <Delusive/Runtime/Core/TickState.h>
 
 PlayerAgent::PlayerAgent(DelusiveInstance& instance)
-    : Agent(instance)
+    : Agent(instance), attacks(*this, instance)
 {
     SetName("New PlayerAgent");
 	SetScale({1.0f, 1.0f});
@@ -38,16 +40,22 @@ void PlayerAgent::RegisterProperties() {
 	Agent::RegisterProperties();
 	registry->Register("weaponSlots", &weaponSlots);
 	registry->Register("swapCooldown", &swapCooldown);
+	attacks.RegisterProperties(*registry);
+}
+
+void PlayerAgent::DrawPropertiesImGui() {
+	Agent::DrawPropertiesImGui();
+	attacks.DrawImGui();
 }
 
 void PlayerAgent::HandleInput(const PlayerInputState& input) {
-    // Movement logic
-    bool dodgePressed = (input.dodgePressed && !prevInput.dodgePressed);
-
-    if (dodgePressed) {
+    if (input.dodgePressed) {
         dodgeBufferTimer = 0.15f;
         dodgeDir = input.moveDir;
     }
+
+	if (input.lightAttackPressed) attacks.Buffer(DelusiveAttacks::Press::Light);
+	if (input.heavyAttackPressed) attacks.Buffer(DelusiveAttacks::Press::Heavy);
 
 	//Ticks during the lock are dropped, not queued, so a fast flick can't slide past a slot
 	if (input.swapDir != 0 && swapLockTimer <= 0.0f) {
@@ -66,6 +74,10 @@ void PlayerAgent::Update(float deltaTime) {
 		swapLockTimer -= deltaTime;
 	}
 
+	if (invulTimer > 0.0f) {
+		invulTimer -= deltaTime;
+	}
+
     // Input lock countdown
     if (inputLockTimer > 0.0f) {
         inputLockTimer -= deltaTime;
@@ -73,19 +85,27 @@ void PlayerAgent::Update(float deltaTime) {
 
     // Input buffers
     // TODO: Streamline this to its own code
-    if (!dodging && dodgeBufferTimer > 0.0f && inputLockTimer <= 0.0f)
-    {
+	const bool attackLocked = attacks.IsAttacking() && !attacks.IsRecovering();
+	if (!dodging && dodgeBufferTimer > 0.0f && inputLockTimer <= 0.0f && !attackLocked) {
         if (glm::length(dodgeDir) > 0.0f) {
             StartDodge(glm::normalize(dodgeDir));
             dodgeBufferTimer = 0.0f; // consume buffer
         }
     }
 
+	//Faces the way it moves; the sprite and every collider mirror with the scale
+	if (!attacks.IsAttacking() && prevInput.moveDir.x != 0.0f) {
+		transform.scale.x = std::copysign(std::abs(transform.scale.x), prevInput.moveDir.x);
+	}
+
+	attacks.Update(prevInput.moveDir.x, !dodging && inputLockTimer <= 0.0f);
+
     if (dodging) {
         HandleDodge(deltaTime);
     }
     else {
-        HandleMovement(deltaTime);
+		//Attacks root the player in place
+		HandleMovement(attacks.IsAttacking() ? glm::vec2(0.0f) : prevInput.moveDir, deltaTime);
     }
 
     //std::cout << "[PlayerAgent] Current Position: " << transform.position.x << ", " << transform.position.y << std::endl;
@@ -99,12 +119,12 @@ void PlayerAgent::Update(float deltaTime) {
     Agent::Update(deltaTime);
 }
 
-void PlayerAgent::HandleMovement(float deltaTime) {
+void PlayerAgent::HandleMovement(const glm::vec2& moveDir, float deltaTime) {
     glm::vec2 targetVel = glm::vec2(0.0f);
 
     // Normal WASD movement
-    if (glm::length(prevInput.moveDir) > 0.0f) {
-        glm::vec2 dir = glm::normalize(prevInput.moveDir);
+    if (glm::length(moveDir) > 0.0f) {
+        glm::vec2 dir = glm::normalize(moveDir);
         velocity = dir * modified.moveSpeed;
     }
 
@@ -124,15 +144,17 @@ void PlayerAgent::SwapWeapon(int dir) {
 
 	weaponIndex = (weaponIndex + dir + weaponSlots) % weaponSlots;
 	swapLockTimer = swapCooldown;
+	if (attacks.IsRecovering()) attacks.End();
 	std::cout << "[PlayerAgent] Weapon slot " << weaponIndex << std::endl; //TODO: Equip the slot's weapon once weapons exist
 }
 
 void PlayerAgent::StartDodge(const glm::vec2& dir) {
+	attacks.End();
     dodging = true;
     dodgeTimer = modified.dodgeDuration;
 
     velocity = velocity * 0.5f;
-    impulse = dir * modified.dodgeStrength;
+    impulse = dir * modified.moveSpeed * modified.dodgeSpeedScale;
 
     inputLockTimer = modified.dodgeDuration;
 }
@@ -150,9 +172,9 @@ void PlayerAgent::HandleDodge(float deltaTime) {
     }
 }
 
-void PlayerAgent::HitEvent(const HitData& hit) {
+bool PlayerAgent::HitEvent(const HitData& hit) {
 	Talisman* active = GetActiveTalisman();
-	if (!active) return;
+	if (!active || IsInvulnerable()) return false;
 
 	for (auto& talisman : talismans) {
 		if (!talisman->GetIsBroken()) talisman->HitEvent(*this, hit);
@@ -163,12 +185,20 @@ void PlayerAgent::HitEvent(const HitData& hit) {
 		active->OnConsume(*this);
 		RecalculateStats();
 	}
+
+	TriggerInvul(modified.invulDuration);
+	return true;
 }
 
 void PlayerAgent::LandHitEvent(const HitData& hit) {
 	for (auto& talisman : talismans) {
 		if (!talisman->GetIsBroken()) talisman->LandHitEvent(*this, hit);
 	}
+}
+
+void PlayerAgent::ModifyOutgoingHit(HitData& hit) const {
+	attacks.ModifyHit(hit);
+	hit.damage = static_cast<int>(std::lround(hit.damage * modified.damageMultiplier));
 }
 
 Talisman* PlayerAgent::GetActiveTalisman() const {
@@ -195,14 +225,15 @@ void PlayerAgent::ApplyKnockback(const glm::vec2& dir, float strength) {
 }
 
 void PlayerAgent::TriggerInvul(float duration) {
-	invulTimer = duration; //TODO: Add more effects to make this really feel like an invul
+	invulTimer = std::max(invulTimer, duration); //TODO: Add more effects to make this really feel like an invul
 }
 
 void PlayerAgent::RecalculateStats() {
 	modified = base;
 
 	for (const auto& talisman : talismans) {
-		if (!talisman->GetIsBroken()) talisman->ApplyPassive(modified);
+		if (talisman->GetIsBroken()) talisman->ApplyWhileBroken(modified);
+		else talisman->ApplyPassive(modified);
 	}
 
 	if (Talisman* active = GetActiveTalisman()) active->ApplyWhileActive(modified);
@@ -222,4 +253,23 @@ void PlayerAgent::LoadFromInventory() {
 	//Empty keeps the defaults for scenes without an equip screen
 	if (!loadout.empty()) talismans = std::move(loadout);
 	RecalculateStats();
+}
+
+void PlayerAgent::SyncTick(TickState& state) {
+	Agent::SyncTick(state);
+	state.Sync(modified);
+	state.Sync(velocity);
+	state.Sync(impulse);
+	state.Sync(dodgeDir);
+	state.Sync(dodging);
+	state.Sync(dodgeTimer);
+	state.Sync(inputLockTimer);
+	state.Sync(dodgeBufferTimer);
+	state.Sync(invulTimer);
+	state.Sync(weaponIndex);
+	state.Sync(swapLockTimer);
+	attacks.SyncTick(state);
+	//Last, since the equip screen can swap the loadout mid-play
+	if (!state.SyncCount(talismans.size())) return;
+	for (auto& talisman : talismans) talisman->SyncTick(state);
 }

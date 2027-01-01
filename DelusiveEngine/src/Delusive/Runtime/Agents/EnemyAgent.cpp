@@ -1,8 +1,10 @@
 #include <Delusive/Runtime/Agents/EnemyAgent.h>
 #include <Delusive/Runtime/Components/DelusiveComponents.h>
+#include <Delusive/Runtime/Collision/HitData.h>
+#include <Delusive/Runtime/Core/TickState.h>
 
 EnemyAgent::EnemyAgent(DelusiveInstance& instance)
-    : Agent(instance)
+    : Agent(instance), attacks(*this, instance)
 {
     SetName("New EnemyAgent");
     SetScale({ 1.0f, 1.0f });
@@ -16,6 +18,14 @@ void EnemyAgent::RegisterProperties() {
 
     registry->Register("moveSpeed", &moveSpeed);
     registry->Register("damping", &damping);
+    registry->Register("maxHealth", &maxHealth);
+    registry->Register("description", &description);
+	attacks.RegisterProperties(*registry);
+}
+
+void EnemyAgent::DrawPropertiesImGui() {
+	Agent::DrawPropertiesImGui();
+	attacks.DrawImGui();
 }
 
 std::string EnemyAgent::GetType() const{
@@ -26,6 +36,9 @@ void EnemyAgent::Update(float deltaTime) {
     //if (logicScript) {
       //  logicScript->Update(deltaTime);
     //}
+
+	//Scripts pick variants by attack name, so there is no stick to read
+	attacks.Update(0.0f, false);
 
     for (auto& comp : GetComponents()) {
         comp->Update(deltaTime);
@@ -61,4 +74,34 @@ void EnemyAgent::DrawImGui() {
 
 void EnemyAgent::SetTarget(Agent* target) {
     this->target = target;
+}
+
+void EnemyAgent::ModifyOutgoingHit(HitData& hit) const {
+	attacks.ModifyHit(hit);
+}
+
+bool EnemyAgent::HitEvent(const HitData& hit) {
+	if (IsDestroyed()) return false;
+
+	damageTaken += hit.damage;
+	const bool killed = GetHealth() <= 0;
+	for (ScriptComponent* component : GetComponentsOfType<ScriptComponent>()) {
+		BehaviourScript* script = component->GetScript();
+		if (!script) continue;
+		script->OnHit(hit);
+		if (killed) script->OnDeath();
+	}
+
+	if (killed) Destroy();
+	return true;
+}
+
+void EnemyAgent::SyncTick(TickState& state) {
+	Agent::SyncTick(state);
+	state.Sync(target);
+	state.Sync(damageTaken);
+	attacks.SyncTick(state);
+	state.Sync(velocity);
+	state.Sync(acceleration);
+	state.Sync(impulse);
 }

@@ -21,7 +21,7 @@ public:
 	void Clear();
 	void Shutdown();
 
-	void SetViewProjection(glm::mat4& view, glm::mat4& projection) { this->view = view; this->projection = projection; }
+	void SetViewProjection(const glm::mat4& view, const glm::mat4& projection) { this->view = view; this->projection = projection; }
 
 	void GenerateProjection();
 	void OnResize(int width, int height);
@@ -34,9 +34,24 @@ public:
 	Shader* GetDefaultShader();
 	void Submit(const RenderCommand&);
 	void Flush();
+	//Draw calls the last Flush made
+	int GetBatchCount() const { return batchCount; }
 
 	GLuint CreateFallbackWhiteTexture();
-	glm::mat4 GetUIProjection();
+
+	//UI space: centred, y up, in units, with the reference screen scaled to fit
+	glm::mat4 GetUIProjection() const;
+	//Window pixel (top left origin) to UI units
+	glm::vec2 ScreenToUI(const glm::vec2&) const;
+	//Half the screen the UI lays out on, in units
+	glm::vec2 GetUIHalfExtents() const;
+	//How far that screen reaches past the reference screen on each side, what anchors move by
+	glm::vec2 GetUIMargin() const;
+	//Window pixels per UI unit
+	float GetUIUnitPixels() const;
+	//Lays the UI out for another screen size, fitted inside the window; zero uses the window
+	void SetUIPreviewSize(const glm::ivec2& size) { uiPreviewSize = size; }
+	const glm::ivec2& GetUIPreviewSize() const { return uiPreviewSize; }
 	void BeginUIRenderPass();
 	void EndUIRenderPass();
 
@@ -45,7 +60,6 @@ public:
 	//Drawing tools
 	void PushAlpha(float);
 	void PopAlpha();
-	void SetAlpha(float alpha);
 	float GetAlpha() const { return currentAlpha; }
 
 	void DebugDrawLine(glm::vec2, glm::vec2, glm::vec4);
@@ -66,13 +80,25 @@ public:
     //Thumbnail generation
     GLuint RenderAgentToTexture(Agent&, int, int);
 private:
+	//One corner of a batched quad, already in world (or UI) space
+	struct BatchVertex {
+		glm::vec2 position;
+		glm::vec2 uv;
+		glm::vec4 color;
+		float flash;
+	};
+	static constexpr int MAX_BATCH_QUADS = 1024;
+
 	std::unique_ptr<TextureManager> textureManager;
 	std::vector<RenderCommand> commands;
+	std::vector<BatchVertex> batchVertices;
+	int batchCount = 0;
 
 	glm::mat4 projection;
 	glm::mat4 view;
 	int width = 800;
 	int height = 600;
+	glm::ivec2 uiPreviewSize = { 0, 0 };
 
 	float currentAlpha = 1.0f;
 	std::stack<float> alphaStack;
@@ -80,13 +106,24 @@ private:
 	//Text stuff
 	GLuint textVAO = 0;
 	GLuint textVBO = 0;
+	std::vector<glm::vec4> textVertices;
 
 	//Rect stuff
 	GLuint quadVAO = 0;
 	GLuint quadVBO = 0;
 
+	//Sprite batch
+	GLuint batchVAO = 0;
+	GLuint batchVBO = 0;
+	GLuint batchEBO = 0;
+
 	std::unique_ptr<Shader> defaultShader;
 	std::unique_ptr<Shader> textShader; // Make sure Shader is included
 	std::unique_ptr<Shader> uiShader;
 	std::unique_ptr<Font> defaultFont;
+
+	glm::vec2 GetUIScreenSize() const;
+	void InitBatch();
+	void AddQuad(const RenderCommand&);
+	void DrawBatch(const Shader&, GLuint textureID, bool isUI);
 };

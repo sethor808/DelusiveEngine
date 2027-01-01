@@ -11,6 +11,7 @@ class DelusiveInventory;
 class PropertyRegistry;
 struct PlayerStats;
 struct HitData;
+class TickState;
 
 //Built through DelusiveFactory<Talisman>, so it loads, saves and clones like everything else.
 //The type sets maxHP and textures; a talisman's own state (hp, broken) is what gets saved.
@@ -41,20 +42,29 @@ public:
 	virtual bool GetIsBroken() { return isBroken; }
 	virtual void SetIsBroken(bool broken) { isBroken = broken; }
 
-	//Hooks: Passive while equipped and unbroken, WhileActive only on the top unbroken talisman
+	//Stat hooks: Passive while unbroken, WhileActive only on the top unbroken talisman, WhileBroken after it breaks
 	virtual void ApplyPassive(PlayerStats&) const {}
 	virtual void ApplyWhileActive(PlayerStats&) const {}
+	virtual void ApplyWhileBroken(PlayerStats&) const {}
+	//Fires once, the moment the talisman breaks
 	virtual void OnConsume(PlayerAgent&) {}
+	//Fire on every unbroken talisman; while-active effects check IsActive first
 	virtual void HitEvent(PlayerAgent&, const HitData&) {}
 	virtual void LandHitEvent(PlayerAgent&, const HitData&) {}
 
     virtual std::string ConstantPassiveDesc() { return ""; }
     virtual std::string WhileActiveDesc() { return ""; }
     virtual std::string OnConsumeDesc() { return ""; }
+	virtual std::string WhileBrokenDesc() { return ""; }
+
+	bool IsActive(const PlayerAgent&) const;
 
 	virtual std::string GetBaseTexture() const;
 	virtual std::string GetGlyphTexture() const;
 	virtual std::string GetStringTexture() const;
+
+	//Dev rewind: hp and broken state
+	void SyncTick(TickState&);
 
 	virtual void Reset() { hp = maxHP; isBroken = false; } //TODO: Write a graphical reset
 
@@ -66,6 +76,7 @@ protected:
 	bool isBroken = false;
 	std::unique_ptr<PropertyRegistry> registry;
 	std::string talismanBase = DEFAULT_TALISMAN;
-	std::string talismanGlyph = TALISMAN_STRING;
+	//Empty for a talisman without a glyph
+	std::string talismanGlyph;
 	std::string talismanString = TALISMAN_STRING;
 };

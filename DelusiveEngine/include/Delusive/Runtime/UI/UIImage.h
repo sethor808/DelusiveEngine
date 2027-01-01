@@ -17,7 +17,8 @@ public:
 	void Draw(const glm::mat4& proj) override;
 	void HandleMouse(const glm::vec2&, bool) override {}
 
-	const std::string GetType() const override;
+	const char* GetType() const override { return "UIImage"; }
+protected:
 private:
 	DelusiveTexture textureData;
 };

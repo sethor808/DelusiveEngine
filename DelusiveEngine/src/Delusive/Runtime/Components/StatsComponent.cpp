@@ -1,5 +1,6 @@
 #include <Delusive/Runtime/Components/StatsComponent.h>
 #include <fstream>
+#include <Delusive/Runtime/Core/TickState.h>
 
 StatsComponent::StatsComponent(DelusiveInstance& instance)
 	: Component(instance)
@@ -36,4 +37,9 @@ void StatsComponent::Heal(int heal) {
 
 void StatsComponent::Update(float deltaTime) {
 
+}
+
+void StatsComponent::SyncTick(TickState& state) {
+	Component::SyncTick(state);
+	state.Sync(currentHealth);
 }

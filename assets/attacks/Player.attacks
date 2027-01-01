@@ -1,0 +1,54 @@
+[AttackSet 5c1e7a90b2d34f61-8e07c4a1d9f2b635]
+animationSet=dd642a415d7eb1fe-dc249f1a316dcf80
+attacks=5c1e7a90b2d34f61-8e07c4a1d9f2b636 5c1e7a90b2d34f61-8e07c4a1d9f2b637 5c1e7a90b2d34f61-8e07c4a1d9f2b638
+id=5c1e7a90b2d34f61-8e07c4a1d9f2b635
+name="Player"
+openers=5c1e7a90b2d34f61-8e07c4a1d9f2b639
+
+[AttackLink 5c1e7a90b2d34f61-8e07c4a1d9f2b639]
+id=5c1e7a90b2d34f61-8e07c4a1d9f2b639
+press=light
+target=5c1e7a90b2d34f61-8e07c4a1d9f2b636
+variant=normal
+
+[Attack 5c1e7a90b2d34f61-8e07c4a1d9f2b636]
+damage=1
+hitStop=3
+hold=8
+id=5c1e7a90b2d34f61-8e07c4a1d9f2b636
+links=5c1e7a90b2d34f61-8e07c4a1d9f2b63a
+name="Light 1"
+pose=b3fc355be08d871f-918da2bb69c87f21
+recovery=9
+
+[AttackLink 5c1e7a90b2d34f61-8e07c4a1d9f2b63a]
+id=5c1e7a90b2d34f61-8e07c4a1d9f2b63a
+press=light
+target=5c1e7a90b2d34f61-8e07c4a1d9f2b637
+variant=normal
+
+[Attack 5c1e7a90b2d34f61-8e07c4a1d9f2b637]
+damage=1
+hitStop=3
+hold=8
+id=5c1e7a90b2d34f61-8e07c4a1d9f2b637
+links=5c1e7a90b2d34f61-8e07c4a1d9f2b63b
+name="Light 2"
+pose=bdb800ee9d237ea3-219201675c56c4fa
+recovery=9
+
+[AttackLink 5c1e7a90b2d34f61-8e07c4a1d9f2b63b]
+id=5c1e7a90b2d34f61-8e07c4a1d9f2b63b
+press=light
+target=5c1e7a90b2d34f61-8e07c4a1d9f2b638
+variant=normal
+
+[Attack 5c1e7a90b2d34f61-8e07c4a1d9f2b638]
+damage=2
+hitStop=6
+hold=9
+id=5c1e7a90b2d34f61-8e07c4a1d9f2b638
+links=
+name="Light 3"
+pose=de8f45167670383c-26588e388430999e
+recovery=27
