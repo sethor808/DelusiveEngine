@@ -368,6 +368,8 @@ void EngineUI::SwitchMode(Scene& scene, EditorMode mode) {
         scene.SetName("New Scene");
     }
     sceneEditor->SceneLoaded(scene);
+	//Undo must not bring back what was open the last time this mode was used
+	if (EditsAgent()) ActiveSceneEditor()->SceneLoaded(scene);
 
     loadedAssets = LoadSceneList();
 }
@@ -409,8 +411,11 @@ void EngineUI::LoadAgentAsset(Scene& scene, const std::string& path) {
     if (auto agent = Agent::LoadFromFile(path, instance, &scene)) {
         scene.AddAgent(std::move(agent));
     }
+	else {
+		selectedAsset = "None";
+		SetStatus("Could not open " + path + " - see the Log", true);
+	}
 	ActiveSceneEditor()->SceneLoaded(scene);
-    //On failure the mode falls back to a blank agent
 }
 
 std::string EngineUI::GetPath(std::string fileName) {
@@ -592,6 +597,7 @@ void EngineUI::DuplicateAsset(const std::string& from, const std::string& to) {
 
 void EngineUI::Guarded(std::function<void(Scene&)> action) {
 	StopPlaying(gameManager.GetActiveScene());
+	CommitEdits();
 	if (HasUnsavedChanges()) {
 		pendingAction = std::move(action);
 		unsavedPrompt = true;
@@ -600,7 +606,13 @@ void EngineUI::Guarded(std::function<void(Scene&)> action) {
 	action(gameManager.GetActiveScene());
 }
 
+void EngineUI::CommitEdits() {
+	SceneEditor* editor = ActiveSceneEditor();
+	if (editor && !gameManager.IsPlaying()) editor->CommitEdits(gameManager.GetActiveScene());
+}
+
 bool EngineUI::RequestClose() {
+	CommitEdits();
 	if (closeApproved || !HasUnsavedChanges()) return true;
 	pendingAction = [this](Scene&) { closeApproved = true; };
 	unsavedPrompt = true;
@@ -762,7 +774,6 @@ void EngineUI::EmptyStateHint() {
 	const char* title = ShowsScene() ? "No scene open" : currentMode == EditorMode::EnemyCompendium ? "No enemy open" : "No agent open";
 	const char* hint = "Pick one from the list at the top, or click New";
 	if (currentMode == EditorMode::GameView) hint = "Pick a scene from the list at the top";
-	else if (EditsAgent()) hint = "Pick one from the list at the top, or click New - the agent shown here can't be saved";
 	const std::string missing = loadedAssets.empty() ? EmptyAssetsHint() : "";
 
 	//Drawn behind the panels, in the middle of the view
@@ -891,6 +902,7 @@ void EngineUI::RenderTopBar(Scene& scene) {
 		const bool testFight = currentMode == EditorMode::EnemyCompendium;
 		if (ShowsScene() || testFight) {
             ImGui::PushStyleColor(ImGuiCol_Button, playing ? ImVec4(0.65f, 0.2f, 0.2f, 1.0f) : ImVec4(0.2f, 0.5f, 0.25f, 1.0f));
+			ImGui::BeginDisabled(testFight && !playing && !HasOpenAsset());
             if (ImGui::Button(playing ? "Stop" : testFight ? "Test" : "Play")) {
                 if (playing) StopPlaying(scene);
                 else if (testFight) enemyCompendium->StartTest(gameManager);
@@ -900,6 +912,7 @@ void EngineUI::RenderTopBar(Scene& scene) {
                     if (!gameManager.GetActiveScene().HasCamera()) SetStatus("No camera in this scene - showing the editor view; the built game needs a CameraAgent");
                 }
             }
+			ImGui::EndDisabled();
             ImGui::PopStyleColor();
             if (testFight && !playing) ImGui::SetItemTooltip("Fight the open enemy, unsaved edits included - arena and count are in the Enemies panel");
 
@@ -1058,25 +1071,10 @@ void EngineUI::RenderSceneEditor(Scene& scene) {
 }
 
 void EngineUI::RenderAgentEditor(Scene& scene) {
-	//A blank agent until one is opened or created - it has no file to save to
-	if (scene.GetAgents().empty()) {
-		auto agent = std::make_unique<PlayerAgent>(instance);
-		agent->SetID(UUID::GenerateRandom());
-		scene.AddAgent(std::move(agent));
-		agentEditor->SceneLoaded(scene);
-	}
 	agentEditor->Render(scene, gameManager.IsPlaying());
 }
 
 void EngineUI::RenderEnemyCompendium(Scene& scene) {
-	//A blank enemy until one is opened or created - it has no file to save to
-	if (scene.GetAgents().empty()) {
-		std::unique_ptr<Agent> enemy = enemyCompendium->CreateEnemy("New Enemy");
-		enemy->SetID(UUID::GenerateRandom());
-		scene.AddAgent(std::move(enemy));
-		enemyCompendium->GetEditor().SceneLoaded(scene);
-	}
-
 	const std::string open = HasOpenAsset() ? selectedAsset : "";
 	const std::string picked = enemyCompendium->Render(scene, gameManager.IsPlaying(), open);
 	if (!picked.empty() && picked != open) Guarded([this, picked](Scene& editing) { OpenAsset(editing, picked); });

@@ -38,6 +38,8 @@ public:
     //The scene was written to its file as it is now
     void SceneSaved(Scene&);
     void ClearSelection(Scene&);
+	//Records an edit still being typed or dragged, so IsDirty counts it
+	void CommitEdits(Scene&);
 
     //The top bar's Undo/Redo and their shortcuts land here
     void Undo(Scene&);

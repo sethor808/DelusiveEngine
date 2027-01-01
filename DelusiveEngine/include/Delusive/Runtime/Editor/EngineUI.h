@@ -156,6 +156,8 @@ private:
 	void ToggleFreeCamera(Scene&);
 	bool HasOpenAsset() const;
 	bool HasUnsavedChanges();
+	//Counts an edit still being typed before checking for unsaved changes
+	void CommitEdits();
 	//Scene and Game View show the same scene file
 	bool ShowsScene() const;
 	//Agent and Enemies modes edit one agent file

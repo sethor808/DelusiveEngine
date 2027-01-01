@@ -129,17 +129,19 @@ void SceneEditor::SceneLoaded(Scene& scene) {
 }
 
 void SceneEditor::SceneSaved(Scene& scene) {
-    Blocks now = Capture(scene);
-    if (now != history.Committed().blocks) history.Commit({ now, selection });
-    checkPending = false;
-    saved = std::move(now);
+	CommitEdits(scene);
+	saved = history.Committed().blocks;
+}
+
+void SceneEditor::CommitEdits(Scene& scene) {
+	checkPending = false;
+	Blocks now = Capture(scene);
+	if (now != history.Committed().blocks) history.Commit({ std::move(now), selection });
 }
 
 void SceneEditor::SettleEdits(Scene& scene) {
     if (!checkPending || ImGui::IsAnyItemActive() || movingAgent || collidersWereDragging || nudging) return;
-    checkPending = false;
-    Blocks now = Capture(scene);
-    if (now != history.Committed().blocks) history.Commit({ std::move(now), selection });
+	CommitEdits(scene);
 }
 
 bool SceneEditor::Resolves(Scene& scene, const Selection& s) const {
@@ -809,6 +811,9 @@ void SceneEditor::InspectorPanel(Scene& scene, bool playing) {
         ImGui::EndDisabled();
 		AddComponentMenu("AddComponent", agentID);
     }
+	else if (agentOnly && scene.GetAgents().empty()) {
+		ImGui::TextDisabled("Nothing open");
+	}
 	else if (agentOnly) {
 		ImGui::TextDisabled("Select the agent or one of its components - in the list, or click it in the view.");
 	}
