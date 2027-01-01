@@ -29,6 +29,8 @@ case Windup:
 }
 ```
 
+Moves mix freely: switch which one you call as the state changes, e.g. `Orbit` while waiting for an opening, `Lunge` on the attack, `KeepDistance` for a ranged enemy. They all work out their own circle maths, walls and pathing.
+
 Register tuning fields in `RegisterProperties` so they show in the Inspector, and add a `SyncTick` line for each field that play changes, or rewind won't restore it. Return names from `StateName` for the live labels.
 
 ## EnemyScript helpers
@@ -37,7 +39,9 @@ Register tuning fields in `RegisterProperties` so they show in the Inspector, an
 |---|---|
 | Target | `Target()` (the set target, otherwise the player), `HasTarget()`, `Position()`, `TargetPosition()`, `DistanceToTarget()`, `DirectionToTarget()` |
 | Movement | `MoveTo(goal)`, `MoveTo(goal, speed)`, `MoveAway(threat, distance)`, `Stop()`, `HasArrived()`, `GetMoveDirection()`, `GetSpeed()` (the enemy's moveSpeed). Paths around walls when the enemy has a Pathfinding component, else straight lines. Call MoveTo every tick with where it should be |
-| Sight | `CanSeeTarget()` (no wall in between) |
+| Sight | `CanSeeTarget()` (no wall in between), `InRange(min, max)`, `GetTargetVelocity()`, `PredictTargetPosition(seconds)` (lead shots, cut-offs) |
+| Moves (call every tick) | `Chase(stopDistance)`, `KeepDistance(min, max)`, `Orbit(radius)` (turns back at walls; `ReverseOrbit()`), `ArcTo(goal, bend)` (curved approach, bend -1 to 1 picks side and width), `Flank(radius)` (comes round behind where the target is heading), `Wander(radius)` (around its start, half speed) |
+| Bursts | `Dash(direction, distance, seconds)`, `Lunge(distance, seconds)` (at the target), `IsDashing()`. Fast start easing out, ends early at a wall, other movement waits for it, `Stop()` cancels |
 | States | `SetState(s)`, `GetState()`, `StateStarted()` (first tick in a state), `InStateFor(seconds)`, `GetStateTime()` |
 | Animation | `Pose(branch)`, `Trigger(flag)`, `SetFlag(flag, value)` - hitboxes come from the animation's frames |
 | Combat | `HitAround(radius, damage)`, `Spawn(agentFile, position)` (aimed at the target), `Die()` |
